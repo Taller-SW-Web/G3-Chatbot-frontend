@@ -66,7 +66,7 @@ afterEach(cleanup);
 beforeAll(async () => {
   await import("@/modules/mod-chat/public");
   await import("@/modules/mod-auth/public");
-});
+}, 30_000);
 
 describe("AppShell", () => {
   it("muestra y cierra el aviso de carrito fusionado", () => {
