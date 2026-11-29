@@ -158,7 +158,7 @@ export function PrivacidadPage() {
             10. Almacenamiento en el Navegador (Cookies y LocalStorage)
           </h2>
           <ul className="text-text-secondary list-disc pl-4 space-y-1">
-            <li><strong>LocalStorage:</strong> Almacena el token de acceso de sesión de corta duración y la confirmación de aceptación del aviso de imágenes adjuntas en el dispositivo.</li>
+            <li><strong>LocalStorage:</strong> Almacena únicamente datos técnicos de sesión y navegación: token de acceso de corta duración (15 min), identificador de sesión de chat, estado temporal del carrito de compras y confirmación del aviso de adjuntos. Por minimización de datos, no almacena datos personales de contacto, nombres, documentos, números de tarjeta ni direcciones de entrega (viven en memoria durante la operación o se consultan al servidor).</li>
             <li><strong>Cookies técnicas:</strong> Cookie <code>chat_sid</code> para identificar la sesión de chat anónima sin datos personales, y cookie <code>httpOnly</code> para la rotación segura del refresh token.</li>
           </ul>
         </section>
