@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated": "2026-11-28",
+  "updated": "2026-11-29",
   "ownerDefault": "@Taller-SW-Web/chatbot",
   "modules": [
     {
@@ -43,7 +43,7 @@
       "name": "Pedidos y seguimiento",
       "owner": "@Taller-SW-Web/chatbot",
       "dependsOn": ["mod-checkout"],
-      "specs": ["consulta-estado-pedido", "seguimiento-despacho", "notificacion-confirmacion", "grabacion-pedido"]
+      "specs": ["consulta-estado-pedido", "seguimiento-despacho", "notificacion-confirmacion", "grabacion-pedido", "retroalimentacion-cliente"]
     },
     {
       "id": "mod-postventa",
