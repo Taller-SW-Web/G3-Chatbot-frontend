@@ -117,4 +117,110 @@ describe("RatingPopup accesible (frontend#190)", () => {
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(controles[0]);
   });
+
+  describe("Navegación por teclado y roving tabindex en radiogroup (WCAG 2.2 / Issue #209)", () => {
+    it("roving tabindex: solo una estrella tiene tabIndex 0 a la vez", () => {
+      montar();
+      const s1 = screen.getByRole("radio", { name: "1 estrella" });
+      const s2 = screen.getByRole("radio", { name: "2 estrellas" });
+      const s3 = screen.getByRole("radio", { name: "3 estrellas" });
+      const s4 = screen.getByRole("radio", { name: "4 estrellas" });
+      const s5 = screen.getByRole("radio", { name: "5 estrellas" });
+
+      // Inicialmente sin estrellas seleccionadas: solo la primera tiene tabIndex 0
+      expect(s1.tabIndex).toBe(0);
+      expect(s2.tabIndex).toBe(-1);
+      expect(s3.tabIndex).toBe(-1);
+      expect(s4.tabIndex).toBe(-1);
+      expect(s5.tabIndex).toBe(-1);
+
+      // Al seleccionar la estrella 3: solo la estrella 3 tiene tabIndex 0
+      fireEvent.click(s3);
+      expect(s1.tabIndex).toBe(-1);
+      expect(s2.tabIndex).toBe(-1);
+      expect(s3.tabIndex).toBe(0);
+      expect(s4.tabIndex).toBe(-1);
+      expect(s5.tabIndex).toBe(-1);
+    });
+
+    it("flechas derecha y abajo avanzan la estrella y actualizan el foco", () => {
+      montar();
+      const s1 = screen.getByRole("radio", { name: "1 estrella" });
+      const s2 = screen.getByRole("radio", { name: "2 estrellas" });
+
+      s1.focus();
+      fireEvent.keyDown(s1, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(s2);
+      expect(s2.getAttribute("aria-checked")).toBe("true");
+
+      const s3 = screen.getByRole("radio", { name: "3 estrellas" });
+      fireEvent.keyDown(s2, { key: "ArrowDown" });
+      expect(document.activeElement).toBe(s3);
+      expect(s3.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("flechas izquierda y arriba retroceden la estrella y actualizan el foco", () => {
+      montar();
+      const s4 = screen.getByRole("radio", { name: "4 estrellas" });
+      fireEvent.click(s4);
+      s4.focus();
+
+      const s3 = screen.getByRole("radio", { name: "3 estrellas" });
+      fireEvent.keyDown(s4, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(s3);
+      expect(s3.getAttribute("aria-checked")).toBe("true");
+
+      const s2 = screen.getByRole("radio", { name: "2 estrellas" });
+      fireEvent.keyDown(s3, { key: "ArrowUp" });
+      expect(document.activeElement).toBe(s2);
+      expect(s2.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("flechas envuelven circularmente (1 -> 5 y 5 -> 1)", () => {
+      montar();
+      const s1 = screen.getByRole("radio", { name: "1 estrella" });
+      const s5 = screen.getByRole("radio", { name: "5 estrellas" });
+
+      s1.focus();
+      fireEvent.keyDown(s1, { key: "ArrowLeft" });
+      expect(document.activeElement).toBe(s5);
+      expect(s5.getAttribute("aria-checked")).toBe("true");
+
+      fireEvent.keyDown(s5, { key: "ArrowRight" });
+      expect(document.activeElement).toBe(s1);
+      expect(s1.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("teclas Home y End van a los extremos (1 y 5)", () => {
+      montar();
+      const s3 = screen.getByRole("radio", { name: "3 estrellas" });
+      const s1 = screen.getByRole("radio", { name: "1 estrella" });
+      const s5 = screen.getByRole("radio", { name: "5 estrellas" });
+
+      fireEvent.click(s3);
+      s3.focus();
+
+      fireEvent.keyDown(s3, { key: "Home" });
+      expect(document.activeElement).toBe(s1);
+      expect(s1.getAttribute("aria-checked")).toBe("true");
+
+      fireEvent.keyDown(s1, { key: "End" });
+      expect(document.activeElement).toBe(s5);
+      expect(s5.getAttribute("aria-checked")).toBe("true");
+    });
+
+    it("teclas Space y Enter seleccionan la estrella", () => {
+      montar();
+      const s2 = screen.getByRole("radio", { name: "2 estrellas" });
+      s2.focus();
+
+      fireEvent.keyDown(s2, { key: " " });
+      expect(s2.getAttribute("aria-checked")).toBe("true");
+
+      const s4 = screen.getByRole("radio", { name: "4 estrellas" });
+      s4.focus();
+      fireEvent.keyDown(s4, { key: "Enter" });
+      expect(s4.getAttribute("aria-checked")).toBe("true");
+    });
+  });
 });
