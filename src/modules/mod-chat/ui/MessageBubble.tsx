@@ -389,24 +389,31 @@ export function MessageBubble({
     <div
       data-testid="message-bubble"
       data-rol="bot"
-      aria-live={streaming ? "polite" : undefined}
       className="msg-in self-start max-w-[85%] rounded-md rounded-bl-xs px-3 py-2 text-[14px] leading-5 bg-white text-text-primary border border-border-default"
     >
-      {isFirstAssistant && (
-        <p data-testid="presentacion-botleta">
-          Soy Botleta, asistente virtual. Conversas con un asistente virtual con IA.
-          No compartas contraseñas ni datos de tarjeta.
-        </p>
-      )}
-      {degradado && <AvisoDegradado motivo={motivoDegradado} />}
-      {texto && <TextoMarkdown texto={sanitize(texto)} />}
-      {adjuntos.length > 0 && <MessageAttachments adjuntos={adjuntos} />}
-      {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy))}
+      {/*
+        Mientras llega el stream el contenido no entra a la región viva: anunciar
+        cada token satura al lector. El mensaje final se anuncia una vez cuando
+        `streaming` pasa a false y la burbuja se consolida en el log.
+      */}
+      <div aria-hidden={streaming || undefined}>
+        {isFirstAssistant && (
+          <p data-testid="presentacion-botleta">
+            Soy Botleta, asistente virtual. Conversas con un asistente virtual con IA.
+            No compartas contraseñas ni datos de tarjeta.
+          </p>
+        )}
+        {degradado && <AvisoDegradado motivo={motivoDegradado} />}
+        {texto && <TextoMarkdown texto={sanitize(texto)} />}
+        {adjuntos.length > 0 && <MessageAttachments adjuntos={adjuntos} />}
+        {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy))}
+      </div>
       {streaming && (
-        <span data-testid="typing-indicator" aria-label="escribiendo" className="inline-flex items-center gap-1 ml-1.5 align-middle">
-          <span className="tdot" style={{ animationDelay: "0ms" }} />
-          <span className="tdot" style={{ animationDelay: "200ms" }} />
-          <span className="tdot" style={{ animationDelay: "400ms" }} />
+        <span data-testid="typing-indicator" role="status" className="inline-flex items-center gap-1 ml-1.5 align-middle">
+          <span className="sr-only">Escribiendo…</span>
+          <span className="tdot" aria-hidden="true" style={{ animationDelay: "0ms" }} />
+          <span className="tdot" aria-hidden="true" style={{ animationDelay: "200ms" }} />
+          <span className="tdot" aria-hidden="true" style={{ animationDelay: "400ms" }} />
         </span>
       )}
     </div>
