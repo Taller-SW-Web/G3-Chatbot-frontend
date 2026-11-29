@@ -22,7 +22,7 @@ describe("ChatWindow accesibilidad (issue #211)", () => {
       />
     );
 
-    const log = screen.getByRole("log", { name: "Mensajes de la conversación" });
+    const log = screen.getByRole("log", { name: "Historial de la conversación" });
     expect(log.getAttribute("aria-live")).toBe("polite");
     expect(log.getAttribute("aria-relevant")).toBe("additions");
     expect(within(log).getByText("Hola")).toBeTruthy();

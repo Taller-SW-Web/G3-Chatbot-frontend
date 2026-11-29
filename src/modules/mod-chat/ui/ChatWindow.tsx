@@ -55,7 +55,7 @@ export function ChatWindow({
         role="log"
         aria-live="polite"
         aria-relevant="additions"
-        aria-label="Mensajes de la conversación"
+        aria-label="Historial de la conversación"
         data-testid="chat-log"
         className="flex flex-col gap-2"
       >
