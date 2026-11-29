@@ -9,6 +9,10 @@
 
 Historial de pedidos por estado, detalle, seguimiento del despacho y reenvío de confirmación. El CSAT de la entrega es de `mod-postventa`: se inyecta como slot (`csatSlot`) desde `app/pedido/page.tsx` solo cuando el pedido está `ENTREGADO` y `csatEnviado` es falso, así que `mod-orders` no conoce `mod-postventa`. Las pestañas de devoluciones y reclamos se inyectan igual desde `app/pedidos/page.tsx`.
 
+## Capacidades (specs)
+
+`modules.manifest.json` declara `consulta-estado-pedido`, `seguimiento-despacho`, `notificacion-confirmacion`, `grabacion-pedido` y `retroalimentacion-cliente`. La última se declara porque `mod-orders` decide **cuándo** renderizar el slot CSAT del detalle (`OrderDetailPage.tsx`); el dueño canónico de la capacidad sigue siendo `mod-postventa`, que aporta el componente `DeliveryRating`, el endpoint `POST /pedidos/{pedidoId}/csat` y su estado. Declararla aquí mantiene la matriz módulo→spec alineada con la UI que ya se renderiza, sin mover la propiedad.
+
 ## Superficie pública
 
 | Tipo | Archivo | Qué expone |
@@ -40,7 +44,7 @@ tipos se publican para que `mod-chat` los use sin importar el interior del módu
 
 ## Pruebas
 
-- Unitarias: `tests/unit/mod_orders/` (8 archivos)
+- Unitarias: `tests/unit/mod_orders/` (9 archivos)
 
 ## Reglas
 

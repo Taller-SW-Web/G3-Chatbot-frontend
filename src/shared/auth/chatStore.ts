@@ -72,6 +72,42 @@ export type UltimoPedido = {
   mensajeConfirmacion?: string;
 } | null;
 
+// Los mensajes del chat viven en el backend (historial) y en el estado local del turno.
+// Minimización de datos (Issue #210): cliente y ultimoPedido viven en memoria, nunca en localStorage.
+export function migrateChatStore(persistido: unknown): ChatState {
+  const resto = { ...(persistido as Record<string, unknown>) };
+  delete resto.mensajes;
+  delete resto.escribiendo;
+  delete resto.mensajePendiente;
+  delete resto.cliente;
+  delete resto.ultimoPedido;
+  return resto as unknown as ChatState;
+}
+
+export function mergeChatStore(persistido: unknown, actual: ChatState): ChatState {
+  const resto = { ...(persistido as Record<string, unknown>) };
+  delete resto.cliente;
+  delete resto.ultimoPedido;
+  const estado = { ...actual, ...resto } as ChatState;
+  if (estado.cliente?.celular) {
+    estado.cliente = { ...estado.cliente, celularEnmascarado: maskCelular(estado.cliente.celular) };
+  }
+  return estado;
+}
+
+export function partializeChatStore(s: ChatState) {
+  return {
+    accessToken: s.accessToken,
+    expiraEn: s.expiraEn,
+    chatSid: s.chatSid,
+    carrito: s.carrito,
+    accionPendiente: s.accionPendiente,
+    authOpen: s.authOpen,
+    // El carrito anónimo vive por conversación: sobrevive a un recargado de /carrito.
+    ultimaConversacionId: s.ultimaConversacionId,
+  };
+}
+
 export const useChatStore = create<ChatState>()(
   persist(
     (set, get) => ({
@@ -151,34 +187,9 @@ export const useChatStore = create<ChatState>()(
           sincronizarCookieSesion(true);
         }
       },
-      // Los mensajes del chat viven en el backend (historial) y en el estado local del turno.
-      migrate: (persistido) => {
-        const resto = { ...(persistido as Record<string, unknown>) };
-        delete resto.mensajes;
-        delete resto.escribiendo;
-        delete resto.mensajePendiente;
-        return resto as unknown as ChatState;
-      },
-      // The masked phone is derived data: recompute it so a value saved by an older mask never shows.
-      merge: (persistido, actual) => {
-        const estado = { ...actual, ...(persistido as object) } as ChatState;
-        if (estado.cliente?.celular) {
-          estado.cliente = { ...estado.cliente, celularEnmascarado: maskCelular(estado.cliente.celular) };
-        }
-        return estado;
-      },
-      partialize: (s) => ({
-        accessToken: s.accessToken,
-        expiraEn: s.expiraEn,
-        chatSid: s.chatSid,
-        cliente: s.cliente,
-        carrito: s.carrito,
-        accionPendiente: s.accionPendiente,
-        authOpen: s.authOpen,
-        ultimoPedido: s.ultimoPedido,
-        // El carrito anónimo vive por conversación: sobrevive a un recargado de /carrito.
-        ultimaConversacionId: s.ultimaConversacionId,
-      }),
+      migrate: migrateChatStore,
+      merge: mergeChatStore,
+      partialize: partializeChatStore,
     }
   )
 );

@@ -61,6 +61,37 @@ export function RatingPopup({ onClose, pedidoId }: { onClose: () => void; pedido
     descartarCalificacionCompra(pedidoId);
     onClose();
   }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, n: number) {
+    let next = 0;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      e.preventDefault();
+      next = n === 5 ? 1 : n + 1;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      e.preventDefault();
+      next = n === 1 ? 5 : n - 1;
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      next = 1;
+    } else if (e.key === "End") {
+      e.preventDefault();
+      next = 5;
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      setStars(n);
+      return;
+    }
+
+    if (next > 0) {
+      setStars(next);
+      const radiogroup = e.currentTarget.parentElement;
+      const buttons = radiogroup?.querySelectorAll<HTMLButtonElement>('button[role="radio"]');
+      if (buttons && buttons[next - 1]) {
+        buttons[next - 1].focus();
+      }
+    }
+  }
+
   // Escape equivale a "Ahora no" antes de enviar y a "Entendido" después.
   const dialogoRef = useDialogoModal<HTMLDivElement>(enviado ? onClose : ahoraNo);
 
@@ -76,12 +107,15 @@ export function RatingPopup({ onClose, pedidoId }: { onClose: () => void; pedido
               {[1, 2, 3, 4, 5].map((n) => (
                 <button
                   key={n}
+                  type="button"
                   role="radio"
                   aria-checked={stars === n}
                   aria-label={`${n} estrella${n > 1 ? "s" : ""}`}
+                  tabIndex={stars === n || (stars === 0 && n === 1) ? 0 : -1}
                   onMouseEnter={() => setHover(n)}
                   onMouseLeave={() => setHover(0)}
                   onClick={() => setStars(n)}
+                  onKeyDown={(e) => handleKeyDown(e, n)}
                   className={`text-[32px] leading-none transition-transform ${(hover || stars) >= n ? "text-action-primary scale-110" : "text-border-default"}`}
                 >
                   ★
