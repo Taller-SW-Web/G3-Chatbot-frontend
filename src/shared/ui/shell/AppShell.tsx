@@ -69,30 +69,47 @@ export function AppShell({
   }, [conversationId, setUltimaConversacionId]);
 
   useEffect(() => {
-    const { accessToken, isTokenExpiringSoon, applySession, setCliente, logout, setErrorPerfil } =
-      useChatStore.getState();
-    if (accessToken && !isTokenExpiringSoon()) return;
+    const {
+      accessToken,
+      cliente,
+      isTokenExpiringSoon,
+      applySession,
+      setCliente,
+      logout,
+      setErrorPerfil,
+    } = useChatStore.getState();
+
+    const cargarPerfil = () =>
+      container.api
+        .fetchProfile()
+        .then((perfil) => {
+          setCliente(clienteDesdePerfil(perfil, ""));
+          setErrorPerfil(null);
+        })
+        .catch((err: unknown) => {
+          const status =
+            (err as { response?: { status?: number }; status?: number })?.response?.status ??
+            (err as { status?: number })?.status;
+          if (status === 401) {
+            logout();
+            return;
+          }
+          // Un fallo 503/red al consultar el perfil no cierra la sesión activa (SPEC-03 :199-202).
+          setErrorPerfil("No pudimos cargar tus datos en este momento");
+        });
+
+    // El token vive en localStorage, pero el perfil no: tras recargar con un
+    // token vigente hay que rehidratar `cliente` sin volver a renovar la sesión.
+    if (accessToken && !isTokenExpiringSoon()) {
+      if (!cliente) void cargarPerfil();
+      return;
+    }
+
     container.api
       .refreshSession()
       .then((opened) => {
         applySession(opened.accessToken, opened.expiresIn);
-        return container.api
-          .fetchProfile()
-          .then((perfil) => {
-            setCliente(clienteDesdePerfil(perfil, ""));
-            setErrorPerfil(null);
-          })
-          .catch((err: unknown) => {
-            const status =
-              (err as { response?: { status?: number }; status?: number })?.response?.status ??
-              (err as { status?: number })?.status;
-            if (status === 401) {
-              logout();
-              return;
-            }
-            // Un fallo 503/red al consultar el perfil no cierra la sesión activa (SPEC-03 :199-202).
-            setErrorPerfil("No pudimos cargar tus datos en este momento");
-          });
+        return cargarPerfil();
       })
       .catch(() => {
         logout();
