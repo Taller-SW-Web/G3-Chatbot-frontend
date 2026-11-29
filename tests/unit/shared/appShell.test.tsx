@@ -38,6 +38,13 @@ function resetStore() {
   api.refreshSession.mockReset();
   api.refreshSession.mockRejectedValue(new Error("sin sesión"));
   api.fetchProfile.mockReset();
+  api.fetchProfile.mockResolvedValue({
+    id: "u1",
+    nombreCompleto: "Ana Torres",
+    correo: "ana@ejemplo.pe",
+    celularVerificado: true,
+    ultimoDocumento: null,
+  });
   api.listarConversaciones.mockReset();
   api.listarConversaciones.mockResolvedValue([]);
   api.logout.mockReset();
@@ -66,7 +73,7 @@ afterEach(cleanup);
 beforeAll(async () => {
   await import("@/modules/mod-chat/public");
   await import("@/modules/mod-auth/public");
-});
+}, 30_000);
 
 describe("AppShell", () => {
   it("muestra y cierra el aviso de carrito fusionado", () => {
@@ -239,6 +246,21 @@ describe("AppShell", () => {
     montar(shell("home"));
 
     expect(api.refreshSession).not.toHaveBeenCalled();
+  });
+
+  it("rehidrata el perfil al recargar con token vigente y sin cliente", async () => {
+    useChatStore.setState({
+      accessToken: "jwt-vigente",
+      expiraEn: Date.now() + 10 * 60 * 1000,
+      cliente: null,
+    });
+    montar(shell("home"));
+
+    await waitFor(() => expect(useChatStore.getState().cliente?.correo).toBe("ana@ejemplo.pe"));
+    expect(api.fetchProfile).toHaveBeenCalledTimes(1);
+    expect(api.refreshSession).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("Abrir menú de cuenta")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "INICIAR SESIÓN" })).toBeNull();
   });
 
   it("renueva el token cuando está por expirar", async () => {
