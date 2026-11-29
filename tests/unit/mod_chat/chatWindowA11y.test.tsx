@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { ChatWindow } from "@/modules/mod-chat/ui/ChatWindow";
 import type { ItemChat } from "@/modules/mod-chat/ui/chatPresentacion";
+import type { Bloque } from "@/modules/mod-chat/domain/entities/Bloque";
 
 function item(parcial: Partial<ItemChat> & Pick<ItemChat, "clave" | "rol" | "texto">): ItemChat {
   return { bloques: [], streaming: false, ...parcial };
@@ -37,29 +38,40 @@ describe("ChatWindow accesibilidad (issue #211)", () => {
     expect(estado.textContent).toContain("Escribiendo…");
   });
 
-  it("oculta el borrador en streaming para anunciar el mensaje final una sola vez", () => {
+  it("deja inert el borrador en streaming, incluidos los botones de sus bloques", () => {
+    const acciones: Bloque = {
+      id: "b-1",
+      tipo: "ACCIONES_RAPIDAS",
+      acciones: [{ id: "VER_OFERTAS", etiqueta: "Ver ofertas", payload: {} }],
+    };
     const borrador = item({
       clave: "borrador",
       rol: "bot",
       texto: "Respuesta en construcción",
+      bloques: [acciones],
       streaming: true,
     });
-    const { rerender } = render(<ChatWindow items={[borrador]} typing={false} />);
+    const { rerender } = render(
+      <ChatWindow items={[borrador]} typing={false} onQuickAction={() => undefined} />
+    );
 
     const log = screen.getByRole("log");
     expect(within(log).getByRole("status").textContent).toContain("Escribiendo…");
-    expect(screen.getByText("Respuesta en construcción").closest('[aria-hidden="true"]')).not.toBeNull();
+    expect(screen.getByText("Respuesta en construcción").closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Ver ofertas" }).closest("[inert]")).not.toBeNull();
     expect(screen.getByTestId("message-bubble").hasAttribute("aria-live")).toBe(false);
 
     rerender(
       <ChatWindow
         items={[{ ...borrador, clave: "b-1", streaming: false }]}
         typing={false}
+        onQuickAction={() => undefined}
       />
     );
 
     const final = screen.getByText("Respuesta en construcción");
-    expect(final.closest('[aria-hidden="true"]')).toBeNull();
+    expect(final.closest("[inert]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ver ofertas" }).closest("[inert]")).toBeNull();
     expect(screen.getByRole("log").contains(final)).toBe(true);
   });
 });

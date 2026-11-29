@@ -392,11 +392,12 @@ export function MessageBubble({
       className="msg-in self-start max-w-[85%] rounded-md rounded-bl-xs px-3 py-2 text-[14px] leading-5 bg-white text-text-primary border border-border-default"
     >
       {/*
-        Mientras llega el stream el contenido no entra a la región viva: anunciar
-        cada token satura al lector. El mensaje final se anuncia una vez cuando
+        Mientras llega el stream el contenido queda `inert`: no entra a la región
+        viva (anunciar cada token satura al lector) y los botones de los bloques
+        tampoco reciben foco. El mensaje final se anuncia una vez cuando
         `streaming` pasa a false y la burbuja se consolida en el log.
       */}
-      <div aria-hidden={streaming || undefined}>
+      <div inert={streaming || undefined}>
         {isFirstAssistant && (
           <p data-testid="presentacion-botleta">
             Soy Botleta, asistente virtual. Conversas con un asistente virtual con IA.
