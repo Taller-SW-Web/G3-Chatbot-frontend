@@ -53,6 +53,12 @@ Las acciones de cliente `IR_A_CHECKOUT`, `CERRAR_SESION`, `NUEVO_CHAT` y `BUSCAR
 interceptan en `ChatPage` antes de `ejecutarAccionChatUseCase`: una sola vez por turno, nunca al
 rehidratar el historial. `/buscar` recibe el término en `payload.q`.
 
+## Accesibilidad
+
+- El historial es una región viva `role="log"` (`aria-live="polite"`, `aria-relevant="additions"`) y el indicador de escritura `role="status"`; con `prefers-reduced-motion: reduce` los puntos de `.tdot` dejan de animarse.
+- Las acciones de feedback (`BotFeedback`) son un `role="group"` con nombre accesible “Calificar respuesta”.
+- Los títulos de error usan `text-error-strong` sobre `bg-error-background` (5,10:1) para cumplir WCAG 1.4.3; el placeholder global sale del token `--color-text-placeholder` (5,39:1 sobre blanco).
+
 ## Pruebas
 
 - Unitarias: `tests/unit/mod_chat/` (31 archivos)
