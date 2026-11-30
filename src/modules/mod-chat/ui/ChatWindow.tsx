@@ -46,36 +46,52 @@ export function ChatWindow({
           Nuevo chat. Escribe abajo para empezar.
         </p>
       )}
-      {items.map((m) => {
-        if (m.rol === "user") return <MessageBubble key={m.clave} rol="user" texto={m.texto} adjuntos={m.adjuntos} />;
-        return (
-          <div key={m.clave} className="self-start w-full max-w-[85%] flex flex-col gap-1.5">
-            <MessageBubble
-              rol="bot"
-              texto={m.texto}
-              bloques={m.bloques}
-              adjuntos={m.adjuntos}
-              streaming={m.streaming}
-              degradado={m.degradado}
-              motivoDegradado={m.motivoDegradado}
-              onQuickAction={onQuickAction}
-              actionsBusy={actionsBusy}
-            />
-            {!m.streaming && <BotFeedback text={m.texto} mensajeId={m.clave} />}
-          </div>
-        );
-      })}
+      {/*
+        Región viva del historial (WCAG 2.2 4.1.3). Solo se anuncian nodos nuevos
+        (`additions`): la respuesta en construcción permanece oculta al lector y el
+        mensaje final se anuncia una sola vez al consolidarse.
+      */}
+      <div
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Historial de la conversación"
+        data-testid="chat-log"
+        className="flex flex-col gap-2"
+      >
+        {items.map((m) => {
+          if (m.rol === "user") return <MessageBubble key={m.clave} rol="user" texto={m.texto} adjuntos={m.adjuntos} />;
+          return (
+            <div key={m.clave} className="self-start w-full max-w-[85%] flex flex-col gap-1.5">
+              <MessageBubble
+                rol="bot"
+                texto={m.texto}
+                bloques={m.bloques}
+                adjuntos={m.adjuntos}
+                streaming={m.streaming}
+                degradado={m.degradado}
+                motivoDegradado={m.motivoDegradado}
+                onQuickAction={onQuickAction}
+                actionsBusy={actionsBusy}
+              />
+              {!m.streaming && <BotFeedback text={m.texto} mensajeId={m.clave} />}
+            </div>
+          );
+        })}
+      </div>
       {pendingActionId === "RECOMENDAR_PRODUCTOS" && (
         <p role="status" aria-live="polite" className="text-[14px] text-text-secondary">Buscando opciones para ti…</p>
       )}
       {typing && (
         <div
+          role="status"
+          data-testid="chat-typing"
           className="self-start bg-white border border-border-default rounded-full px-3.5 py-2.5 flex items-center gap-1.5"
-          aria-label="Escribiendo"
         >
-          <span className="tdot" />
-          <span className="tdot" style={{ animationDelay: "0.15s" }} />
-          <span className="tdot" style={{ animationDelay: "0.3s" }} />
+          <span className="sr-only">Escribiendo…</span>
+          <span className="tdot" aria-hidden="true" />
+          <span className="tdot" aria-hidden="true" style={{ animationDelay: "0.15s" }} />
+          <span className="tdot" aria-hidden="true" style={{ animationDelay: "0.3s" }} />
         </div>
       )}
       {aviso && (
