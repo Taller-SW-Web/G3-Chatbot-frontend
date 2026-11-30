@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { BotFeedback } from "@/modules/mod-chat/ui/BotFeedback";
 
 const h = vi.hoisted(() => ({ enviarReaccion: vi.fn() }));
@@ -15,6 +15,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("BotFeedback (SPEC-24 Req. 1)", () => {
+  it("agrupa las acciones con un nombre accesible (WCAG 4.1.2)", () => {
+    render(<BotFeedback text="Hola" mensajeId="m-1" />);
+
+    const grupo = screen.getByRole("group", { name: "Calificar respuesta" });
+    expect(within(grupo).getAllByRole("button")).toHaveLength(3);
+  });
+
   it("marca la reacción de forma optimista y la registra", async () => {
     render(<BotFeedback text="Hola" mensajeId="m-1" />);
 

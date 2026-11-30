@@ -28,6 +28,8 @@
   --color-text-muted-dark: #9c9788;
   --color-text-secondary: #495057;
   --color-text-disabled: #868e96;
+  /* Placeholder con contraste AA (>=4.5:1) sobre blanco y sobre surface-cloud. */
+  --color-text-placeholder: #6f6a5e;
 
   /* Border */
   --color-border-default: #dee2e6;
@@ -40,6 +42,8 @@
   --color-warning-background: #fff9db;
   --color-error-default: #e03131;
   --color-error-background: #fff5f5;
+  /* Texto de error sobre error-background: #e03131 daba 4,21:1 y no cumplía AA. */
+  --color-error-strong: #c92a2a;
   --color-info-default: #1971c2;
   --color-info-background: #e7f5ff;
 
@@ -103,6 +107,19 @@ button {
 :focus-visible {
   outline: 3px solid var(--color-accent-signal);
   outline-offset: 2px;
+}
+
+/*
+ * Placeholder legible (WCAG 1.4.3). Tailwind lo deja al 50% del color del texto
+ * (`color-mix` con currentColor), que sobre blanco daba 3,4:1. Se fija en la capa
+ * `base` para que `placeholder:text-*` de los componentes siga pudiendo sustituirlo.
+ */
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-placeholder);
+    opacity: 1;
+  }
 }
 
 /* ————— Phone (solo celular 430px, centrado) ————— */
@@ -210,5 +227,5 @@ button {
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .msg-in, .sheet, .side-in, .fade-in, .pop-in, .wf-check, .inka-energy-bar, .screen-enter, .badge-pop, .toast-in, .shimmer { animation: none; }
+  .msg-in, .sheet, .side-in, .fade-in, .pop-in, .wf-check, .inka-energy-bar, .screen-enter, .badge-pop, .toast-in, .shimmer, .tdot { animation: none; }
 }
