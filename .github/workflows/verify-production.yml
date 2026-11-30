@@ -34,12 +34,41 @@ jobs:
           test "$code" = "200"
           grep -q '<html lang="es"' home.html
 
-      - name: API proxy reaches the backend
+      - name: API proxy reaches the backend (G6 is a dependency, not a gate)
         run: |
           code=$(curl -sS -o promos.json -w '%{http_code}' --retry 3 --retry-delay 5 --max-time 20 "$FRONTEND_URL/api/v1/catalogo/promociones")
           echo "GET /api/v1/catalogo/promociones -> $code"
-          test "$code" = "200"
-          jq -e '.items | type == "array"' promos.json
+          case "$code" in
+            200)
+              jq -e '.items | type == "array"' promos.json
+              ;;
+            404|503)
+              # G6 Productos caído: el proxy llegó al backend y este respondió
+              # problem+json. Es una dependencia externa: avisa, no bloquea el
+              # despliegue del frontend (#220, misma regla que backend #298).
+              jq -e '.status == 404 or .status == 503 or .code' promos.json >/dev/null
+              echo "::warning::Catálogo $code (G6 no disponible); el proxy del frontend sí respondió."
+              echo "Catálogo $code: G6 no disponible; no se bloquea el despliegue del frontend (#220)." >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::El proxy del frontend devolvió $code; no es un 503/404 de G6."
+              exit 1
+              ;;
+          esac
+
+      - name: API proxy is alive (auth path)
+        run: |
+          code=$(curl -sS -o perfil.json -w '%{http_code}' --retry 3 --retry-delay 5 --max-time 20 "$FRONTEND_URL/api/v1/sesion/perfil")
+          echo "GET /api/v1/sesion/perfil -> $code"
+          # 401: auth del backend; 403: guardia del gateway (#283). Ambos prueban
+          # que el proxy de Next.js alcanzó la API sin depender de G6.
+          case "$code" in
+            401|403) ;;
+            *)
+              echo "::error::El proxy de /api/v1/sesion/perfil devolvió $code; se esperaba 401 o 403."
+              exit 1
+              ;;
+          esac
 
       # Vercel Functions render every dynamic route at request time. A Node.js
       # runtime without jsdom support (e.g. Node 20) returns 500 here while the
