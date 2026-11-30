@@ -13,7 +13,11 @@ const ENFOCABLES = [
 
 function enfocables(raiz: HTMLElement): HTMLElement[] {
   return Array.from(raiz.querySelectorAll<HTMLElement>(ENFOCABLES)).filter(
-    (el) => !el.closest("[inert]") && el.getAttribute("aria-hidden") !== "true"
+    // `tabindex="-1"` sigue siendo enfocable por script, pero no entra en el
+    // orden de tabulación: un roving tabindex (p. ej. RatingPopup #209) debe
+    // dejar un solo control real. Si no se filtra, el trap compara contra un
+    // elemento que el usuario nunca alcanza con Tab.
+    (el) => el.tabIndex >= 0 && !el.closest("[inert]") && el.getAttribute("aria-hidden") !== "true"
   );
 }
 
