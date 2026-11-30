@@ -25,7 +25,7 @@ export function BotFeedback({ text, mensajeId }: { text: string; mensajeId: stri
     `w-7 h-7 rounded-full border flex items-center justify-center transition-colors ${active ? "bg-surface-ink text-text-inverse border-surface-ink" : "bg-white text-text-secondary border-border-default hover:border-accent-signal"}`;
 
   return (
-    <div className="flex items-center gap-1.5" aria-label="Calificar respuesta">
+    <div role="group" className="flex items-center gap-1.5" aria-label="Calificar respuesta">
       <button
         aria-label="Me sirvió"
         title="Me sirvió"

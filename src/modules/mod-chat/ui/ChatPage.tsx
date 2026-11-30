@@ -287,7 +287,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     return (
       <div className="p-4 flex flex-col gap-3" data-testid="chat-error-historial">
         <div role="alert" className="rounded-md bg-error-background border border-error-default p-4 flex flex-col gap-3">
-          <p className="text-[14px] font-bold text-error-default">
+          <p className="text-[14px] font-bold text-error-strong">
             {mensajePorCodigo(error?.code ?? "")}
           </p>
           <p className="text-[13px] text-text-primary">
