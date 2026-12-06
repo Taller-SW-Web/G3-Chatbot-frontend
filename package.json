@@ -57,7 +57,10 @@
   "pnpm": {
     "overrides": {
       "zod": "^4.6.7",
-      "minimatch@10": "^11.0.1"
+      "cross-spawn": "^7.1.1",
+      "minimatch@10": "^11.0.10",
+      "minimatch@11": "^11.0.10",
+      "glob@7": "^14.0.7"
     }
   }
 }
