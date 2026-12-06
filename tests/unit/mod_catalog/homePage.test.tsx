@@ -99,6 +99,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("HomePage (catálogo + slots)", () => {
+  it("los indicadores del banner son objetivos de 24×24 con punto visible de 8×8 (2.5.8)", async () => {
+    montar();
+    const indicadores = await screen.findAllByRole("button", { name: /^Banner \d/ });
+    expect(indicadores).toHaveLength(PROMOS.length);
+    for (const indicador of indicadores) {
+      // `h-6 min-w-6` garantiza el área táctil; el E2E mide la caja real.
+      expect(indicador.className).toContain("h-6");
+      expect(indicador.className).toContain("min-w-6");
+      expect(indicador.querySelector("span")?.className).toContain("h-2");
+    }
+  });
+
   it("agrega Messi Club desde la tarjeta sin pedir variantes ni abrir el detalle", async () => {
     useChatStore.setState({ cliente: { id: "u1", correo: "ana@ejemplo.pe" } as never });
     h.buscar.mockResolvedValue({ items: [mapCarouselItem(messiClub, 1)], total: 1 });

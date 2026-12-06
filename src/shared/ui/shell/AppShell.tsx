@@ -112,7 +112,11 @@ export function AppShell({
         return cargarPerfil();
       })
       .catch(() => {
-        logout();
+        // Sin sesión previa (ni token ni cliente) no hay nada que cerrar: el
+        // 401 de refresh es el estado normal de un visitante anónimo. Llamar a
+        // logout() aquí borraba `ultimaConversacionId` y con él el carrito
+        // anónimo al recargar /carrito.
+        if (accessToken || cliente) logout();
       });
   }, []);
 
@@ -206,7 +210,7 @@ export function AppShell({
         </div>
       )}
 
-      <main key={initialScreen} className={`flex-1 min-h-0 bg-surface-cloud screen-enter ${initialScreen === "home" ? "overflow-hidden" : "overflow-y-auto no-scrollbar"}`}>
+      <main key={initialScreen} className={`flex-1 min-h-0 bg-surface-cloud screen-enter ${initialScreen === "home" || initialScreen === "chat" ? "overflow-hidden" : "overflow-y-auto no-scrollbar"}`}>
         {children}
       </main>
 

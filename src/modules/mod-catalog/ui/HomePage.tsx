@@ -209,10 +209,14 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
         </button>
         {/* Un indicador por promoción real: cada uno cambia el contenido del banner. */}
         {slides.length > 1 && (
-          <div className="flex justify-center gap-1.5 -mt-2">
+          // Cada indicador es un objetivo de 24×24 (WCAG 2.5.8): el punto visible
+          // sigue midiendo 8×8, pero el botón que lo envuelve da el área táctil.
+          <div className="flex justify-center gap-0 -mt-2">
             {slides.map((p, i) => (
               <button key={p.promotion_id} aria-label={`Banner ${i + 1}: ${p.name}`} aria-pressed={i === slideActual} onClick={() => setBanner(i)}
-                className={`h-2 rounded-full transition-all ${i === slideActual ? "w-6 bg-surface-ink" : "w-2 bg-border-default"}`} />
+                className="flex h-6 min-w-6 items-center justify-center px-2">
+                <span aria-hidden className={`h-2 rounded-full transition-all ${i === slideActual ? "w-6 bg-surface-ink" : "w-2 bg-border-default"}`} />
+              </button>
             ))}
           </div>
         )}
