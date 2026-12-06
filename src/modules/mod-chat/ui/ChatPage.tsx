@@ -285,7 +285,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
 
   if (historialFallido(estado, error)) {
     return (
-      <div className="p-4 flex flex-col gap-3" data-testid="chat-error-historial">
+      <div className="h-full overflow-y-auto p-4 flex flex-col gap-3" data-testid="chat-error-historial">
         <div role="alert" className="rounded-md bg-error-background border border-error-default p-4 flex flex-col gap-3">
           <p className="text-[14px] font-bold text-error-strong">
             {mensajePorCodigo(error?.code ?? "")}
@@ -311,8 +311,8 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const aviso = avisoDeTurno(estado, error, incompleto);
 
   return (
-    <div className="flex flex-col min-h-full">
-      <div className="flex-1">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar">
         {cargando && mensajes.length === 0 ? (
           <p role="status" className="p-4 text-sm text-text-secondary text-center">
             Cargando conversación…
@@ -361,7 +361,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         </div>
       </div>
 
-      <div className="sticky bottom-3 z-10 mx-3 mb-3 rounded-[28px] border border-border-default bg-surface-cloud/95 backdrop-blur px-2 py-2 flex flex-col gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
+      <div data-testid="chat-composer" className="mx-3 mb-3 rounded-[28px] border border-border-default bg-surface-cloud/95 backdrop-blur px-2 py-2 flex flex-col gap-1 shadow-[0_8px_24px_rgba(0,0,0,0.18)]">
         {adjuntos.error && (
           <p role="alert" className="px-2 pt-1 text-[12px] text-error-default">
             {adjuntos.error}

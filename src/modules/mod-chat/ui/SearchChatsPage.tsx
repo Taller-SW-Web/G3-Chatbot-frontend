@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { SearchIcon } from "@/shared/ui/icons";
@@ -30,6 +30,17 @@ export function SearchChatsPage({ qInicial = "" }: { qInicial?: string }) {
     enabled: termino !== "",
   });
 
+  // Un 200 con `[]` o un fallo deben salir del estado de carga; si la petición
+  // se queda colgada, a los 10 s se muestra el error con reintento en vez de un
+  // spinner infinito (#214).
+  const [agotadoEn, setAgotadoEn] = useState<string | null>(null);
+  useEffect(() => {
+    if (termino === "" || !resultados.isFetching || resultados.data !== undefined) return;
+    const timer = setTimeout(() => setAgotadoEn(termino), 10000);
+    return () => clearTimeout(timer);
+  }, [termino, resultados.isFetching, resultados.data]);
+  const sinRespuesta = agotadoEn === termino && resultados.data === undefined;
+
   function buscar(e: React.FormEvent) {
     e.preventDefault();
     const limpio = normalizarBusqueda(texto);
@@ -38,6 +49,8 @@ export function SearchChatsPage({ qInicial = "" }: { qInicial?: string }) {
   }
 
   const items = resultados.data ?? [];
+  const hayDatos = resultados.data !== undefined;
+  const fallo = resultados.isError || sinRespuesta;
 
   return (
     <div className="p-4 flex flex-col gap-3" data-testid="buscar-chats">
@@ -69,14 +82,17 @@ export function SearchChatsPage({ qInicial = "" }: { qInicial?: string }) {
         <p className="text-[14px] text-text-secondary bg-white border border-border-default rounded-md p-4 text-center">
           Escribe un término para buscar en tus conversaciones.
         </p>
-      ) : resultados.isLoading ? (
+      ) : !hayDatos && !fallo ? (
         <p role="status" className="text-[14px] text-text-secondary text-center py-6">
           Buscando conversaciones…
         </p>
-      ) : resultados.isError ? (
-        <p role="alert" className="text-[14px] text-error-default bg-white border border-border-default rounded-md p-4 text-center">
-          No pudimos buscar tus conversaciones. Inténtalo de nuevo.
-        </p>
+      ) : fallo ? (
+        <div role="alert" className="text-[14px] text-text-secondary bg-white border border-border-default rounded-md p-4 flex flex-col items-center gap-2">
+          <p>No pudimos buscar tus conversaciones. Inténtalo de nuevo.</p>
+          <button type="button" onClick={() => { setAgotadoEn(null); void resultados.refetch(); }} className="wf-chip px-3 py-1.5 text-[12px] font-semibold text-text-primary">
+            Reintentar
+          </button>
+        </div>
       ) : items.length === 0 ? (
         <p className="text-[14px] text-text-secondary bg-white border border-border-default rounded-md p-4 text-center">
           No encontramos conversaciones con “{termino}”.
