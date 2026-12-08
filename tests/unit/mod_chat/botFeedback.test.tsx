@@ -62,7 +62,8 @@ describe("BotFeedback (SPEC-24 Req. 1)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copiar respuesta" }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("Texto plano"));
-    expect(screen.getByText("¡Copiado!")).toBeDefined();
+    // Texto verde sobre blanco: token fuerte (5,14:1), no el `success-default` (3,44:1).
+    expect(screen.getByText("¡Copiado!").className).toContain("text-success-strong");
     expect(h.enviarReaccion).not.toHaveBeenCalled();
   });
 
