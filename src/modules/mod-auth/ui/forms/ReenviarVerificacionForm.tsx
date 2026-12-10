@@ -54,7 +54,7 @@ export function ReenviarVerificacionForm({
       />
       {errors.correo && <span className="text-[12px] text-error-default">{errors.correo.message}</span>}
       {mensaje && (
-        <p role="status" className="text-[12px] text-success-default">
+        <p role="status" className="text-[12px] text-success-strong">
           {mensaje}
         </p>
       )}

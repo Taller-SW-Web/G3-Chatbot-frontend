@@ -264,7 +264,7 @@ export function AuthModal() {
               Te enviamos un enlace a {correoRegistrado} para activar tu cuenta. Vence en 24 horas.
             </p>
             {reenvioEstado.mensaje && (
-              <p role="status" className="text-[12px] text-success-default">{reenvioEstado.mensaje}</p>
+              <p role="status" className="text-[12px] text-success-strong">{reenvioEstado.mensaje}</p>
             )}
             {reenvioEstado.error && (
               <p role="alert" className="text-[12px] text-error-default">{reenvioEstado.error}</p>
