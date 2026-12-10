@@ -21,7 +21,7 @@
     "modules:check": "node scripts/check-modules.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^5.9.2",
+    "@hookform/resolvers": "^7.0.10",
     "@tanstack/react-query": "^5.108.4",
     "axios": "^1.21.1",
     "htmlparser2": "12.0.0",
