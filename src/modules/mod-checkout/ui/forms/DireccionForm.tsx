@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useChatStore } from "@/shared/auth/chatStore";
@@ -79,14 +79,18 @@ export function DireccionForm({
   const selectedSaved =
     direccionesGuardadas.find((d) => d.id === selectedAddressId) ?? defaultSaved;
 
-  const savedAsInput: DireccionGuardadaInput | null = selectedSaved
-    ? {
-        nombre: selectedSaved.destinatario || undefined,
-        direccion: selectedSaved.direccion,
-        distrito: selectedSaved.distrito,
-        referencia: selectedSaved.referencia ?? "",
-      }
-    : null;
+  const savedAsInput: DireccionGuardadaInput | null = useMemo(
+    () =>
+      selectedSaved
+        ? {
+            nombre: selectedSaved.destinatario || undefined,
+            direccion: selectedSaved.direccion,
+            distrito: selectedSaved.distrito,
+            referencia: selectedSaved.referencia ?? "",
+          }
+        : null,
+    [selectedSaved]
+  );
 
   // Dirección guardada / predeterminada (SPEC-12 :104-107):
   const summaryDireccion = (summary?.direccion ?? {}) as Record<string, unknown>;
