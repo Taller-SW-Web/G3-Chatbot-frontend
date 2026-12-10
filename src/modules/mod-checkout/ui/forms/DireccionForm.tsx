@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useChatStore } from "@/shared/auth/chatStore";
 import type { TipoDocumento } from "@/shared/auth/Cliente";
 import { direccionSchema, type DireccionInput } from "@/modules/mod-checkout/domain/schemas/direccion.schema";
 import { DISTRITOS_LIMA } from "@/modules/mod-checkout/domain/ubicaciones";
+import type { DireccionGuardadaDTO } from "@/modules/mod-checkout/ports/checkoutPort";
+import type { UltimoDocumentoCheckout } from "@/modules/mod-checkout/application/lastCheckoutDocument";
 
 const tiposDocumento: TipoDocumento[] = ["DNI", "RUC", "CE", "PASAPORTE"];
 
@@ -30,6 +32,8 @@ export function DireccionForm({
   onGuardarChange,
   summary,
   direccionGuardada,
+  direccionesGuardadas = [],
+  documentoPrevio = null,
   avisoDireccion,
 }: {
   onValid: (d: DireccionInput | null) => void;
@@ -40,6 +44,10 @@ export function DireccionForm({
   summary?: Record<string, unknown> | null;
   /** SPEC-12: dirección predeterminada o guardada para prellenar. */
   direccionGuardada?: DireccionGuardadaInput | null;
+  /** SPEC-12: direcciones guardadas del cliente devueltas por GET /direcciones. */
+  direccionesGuardadas?: DireccionGuardadaDTO[];
+  /** SPEC-12 (RN-CHK-02): último documento usado en checkout durante la sesión. */
+  documentoPrevio?: UltimoDocumentoCheckout | null;
   /** SPEC-12: aviso cuando Seguridad falla al guardar la dirección. */
   avisoDireccion?: string | null;
 }) {
@@ -63,9 +71,26 @@ export function DireccionForm({
         ? summaryContacto.docNum
         : undefined;
 
+  const defaultSaved =
+    direccionesGuardadas.find((d) => d.predeterminada) ?? direccionesGuardadas[0] ?? null;
+  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(
+    () => defaultSaved?.id ?? null
+  );
+  const selectedSaved =
+    direccionesGuardadas.find((d) => d.id === selectedAddressId) ?? defaultSaved;
+
+  const savedAsInput: DireccionGuardadaInput | null = selectedSaved
+    ? {
+        nombre: selectedSaved.destinatario || undefined,
+        direccion: selectedSaved.direccion,
+        distrito: selectedSaved.distrito,
+        referencia: selectedSaved.referencia ?? "",
+      }
+    : null;
+
   // Dirección guardada / predeterminada (SPEC-12 :104-107):
   const summaryDireccion = (summary?.direccion ?? {}) as Record<string, unknown>;
-  const fuenteGuardada = direccionGuardada ?? (
+  const fuenteGuardada = direccionGuardada ?? savedAsInput ?? (
     summaryDireccion.direccion && summaryDireccion.distrito
       ? {
           nombre: typeof summaryDireccion.destinatario === "string" ? summaryDireccion.destinatario : (typeof summaryDireccion.nombre === "string" ? summaryDireccion.nombre : undefined),
@@ -79,7 +104,14 @@ export function DireccionForm({
   const [cambiado, setCambiado] = useState(false);
   const usandoGuardada = !cambiado && Boolean(fuenteGuardada?.direccion && fuenteGuardada?.distrito);
 
-  const { register, control, setValue, trigger, formState: { errors, touchedFields, dirtyFields } } = useForm<DireccionInput>({
+  const docTipoInicial: TipoDocumento =
+    docTipoSummary
+    ?? (documentoPrevio?.tipo && tipoValido(documentoPrevio.tipo) ? documentoPrevio.tipo : undefined)
+    ?? (fuenteGuardada?.docTipo && tipoValido(fuenteGuardada.docTipo) ? fuenteGuardada.docTipo : undefined)
+    ?? (tipoValido(tipoPerfil) ? tipoPerfil : "DNI");
+  const docNumInicial = docNumSummary ?? documentoPrevio?.numero ?? fuenteGuardada?.docNum ?? "";
+
+  const { register, control, setValue, trigger, clearErrors, formState: { errors, touchedFields, dirtyFields } } = useForm<DireccionInput>({
     resolver: zodResolver(direccionSchema),
     mode: "onTouched",
     defaultValues: {
@@ -87,28 +119,54 @@ export function DireccionForm({
       direccion: fuenteGuardada?.direccion ?? "",
       distrito: fuenteGuardada?.distrito ?? "",
       referencia: fuenteGuardada?.referencia ?? "",
-      docTipo: docTipoSummary ?? (fuenteGuardada?.docTipo && tipoValido(fuenteGuardada.docTipo) ? fuenteGuardada.docTipo : (tipoValido(tipoPerfil) ? tipoPerfil : "DNI")),
-      docNum: docNumSummary ?? fuenteGuardada?.docNum ?? "",
+      docTipo: docTipoInicial,
+      docNum: docNumInicial,
     },
   });
   const values = useWatch({ control });
   const docTipo = useWatch({ control, name: "docTipo" });
+  const appliedKeyRef = useRef<string | null>(
+    fuenteGuardada?.direccion && fuenteGuardada?.distrito
+      ? (selectedSaved ? `saved:${selectedSaved.id}` : "initial")
+      : null
+  );
 
   useEffect(() => {
-    if (direccionGuardada?.direccion && direccionGuardada?.distrito && !cambiado) {
-      if (direccionGuardada.nombre) setValue("nombre", direccionGuardada.nombre, { shouldValidate: true });
-      setValue("direccion", direccionGuardada.direccion, { shouldValidate: true });
-      setValue("distrito", direccionGuardada.distrito, { shouldValidate: true });
-      if (direccionGuardada.referencia) setValue("referencia", direccionGuardada.referencia);
-      if (direccionGuardada.docTipo && tipoValido(direccionGuardada.docTipo)) setValue("docTipo", direccionGuardada.docTipo);
-      if (direccionGuardada.docNum) setValue("docNum", direccionGuardada.docNum, { shouldValidate: true });
+    if (cambiado) return;
+    const src = direccionGuardada ?? savedAsInput;
+    if (!src?.direccion || !src?.distrito) return;
+
+    const key = selectedSaved
+      ? `saved:${selectedSaved.id}`
+      : `prop:${src.direccion}|${src.distrito}|${src.referencia ?? ""}|${src.nombre ?? ""}|${src.docNum ?? ""}`;
+    if (appliedKeyRef.current === key) return;
+    if (appliedKeyRef.current === null && (dirtyFields.direccion || dirtyFields.distrito)) return;
+
+    appliedKeyRef.current = key;
+    if (src.nombre) setValue("nombre", src.nombre, { shouldValidate: false, shouldTouch: false });
+    setValue("direccion", src.direccion, { shouldValidate: false, shouldTouch: false });
+    setValue("distrito", src.distrito, { shouldValidate: false, shouldTouch: false });
+    setValue("referencia", src.referencia ?? "", { shouldValidate: false, shouldTouch: false });
+    if (src.docTipo && tipoValido(src.docTipo)) {
+      setValue("docTipo", src.docTipo, { shouldValidate: false, shouldTouch: false });
     }
-  }, [direccionGuardada, cambiado, setValue]);
+    if (src.docNum) {
+      setValue("docNum", src.docNum, { shouldValidate: false, shouldTouch: false });
+    }
+  }, [direccionGuardada, savedAsInput, selectedSaved, cambiado, dirtyFields.direccion, dirtyFields.distrito, setValue]);
+
+  useEffect(() => {
+    if (!documentoPrevio?.numero || dirtyFields.docNum) return;
+    if (tipoValido(documentoPrevio.tipo) && !dirtyFields.docTipo) {
+      setValue("docTipo", documentoPrevio.tipo, { shouldValidate: false, shouldTouch: false });
+    }
+    setValue("docNum", documentoPrevio.numero, { shouldValidate: false, shouldTouch: false });
+  }, [documentoPrevio, dirtyFields.docNum, dirtyFields.docTipo, setValue]);
 
   useEffect(() => {
     if (!usandoGuardada && cliente?.nombreCompleto && !dirtyFields.nombre) setValue("nombre", cliente.nombreCompleto);
-    if (!usandoGuardada && tipoValido(tipoPerfil) && !dirtyFields.docTipo) setValue("docTipo", tipoPerfil);
-  }, [usandoGuardada, cliente?.nombreCompleto, tipoPerfil, dirtyFields.nombre, dirtyFields.docTipo, setValue]);
+    if (!usandoGuardada && !documentoPrevio && tipoValido(tipoPerfil) && !dirtyFields.docTipo) setValue("docTipo", tipoPerfil);
+  }, [usandoGuardada, cliente?.nombreCompleto, documentoPrevio, tipoPerfil, dirtyFields.nombre, dirtyFields.docTipo, setValue]);
 
   useEffect(() => {
     const parsed = direccionSchema.safeParse(values);
@@ -124,6 +182,11 @@ export function DireccionForm({
   const distritoError = touchedFields.distrito ? errors.distrito?.message : undefined;
   const docNumError = touchedFields.docNum ? errors.docNum?.message : undefined;
 
+  const distritosOpciones: readonly string[] =
+    fuenteGuardada?.distrito && !(DISTRITOS_LIMA as readonly string[]).includes(fuenteGuardada.distrito)
+      ? [fuenteGuardada.distrito, ...DISTRITOS_LIMA]
+      : DISTRITOS_LIMA;
+
   return (
     <form id="direccion" onSubmit={(event) => event.preventDefault()}
       className="scroll-mt-20 rounded-md bg-white border border-border-default p-3 flex flex-col gap-3">
@@ -131,21 +194,45 @@ export function DireccionForm({
       {usandoGuardada && (
         <div
           data-testid="aviso-direccion-guardada"
-          className="rounded bg-surface-soft p-2.5 text-[12px] text-text-secondary flex items-center justify-between"
+          className="rounded bg-surface-soft p-2.5 text-[12px] text-text-secondary flex flex-col gap-2"
         >
-          <span>Usando tu dirección guardada</span>
-          <button
-            type="button"
-            onClick={() => {
-              setCambiado(true);
-              setValue("direccion", "", { shouldValidate: true, shouldDirty: true });
-              setValue("distrito", "", { shouldValidate: true, shouldDirty: true });
-              setValue("referencia", "", { shouldValidate: true, shouldDirty: true });
-            }}
-            className="underline font-semibold text-text-primary"
-          >
-            Cambiar
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            <span>Usando tu dirección guardada</span>
+            <button
+              type="button"
+              onClick={() => {
+                setCambiado(true);
+                setValue("direccion", "", { shouldValidate: false, shouldDirty: true, shouldTouch: false });
+                setValue("distrito", "", { shouldValidate: false, shouldDirty: true, shouldTouch: false });
+                setValue("referencia", "", { shouldValidate: false, shouldDirty: true, shouldTouch: false });
+                clearErrors(["direccion", "distrito", "referencia"]);
+              }}
+              className="underline font-semibold text-text-primary"
+            >
+              Cambiar
+            </button>
+          </div>
+          {direccionesGuardadas.length > 1 && selectedSaved && (
+            <div className="flex flex-col gap-1">
+              <label htmlFor="direccion-guardada-selector" className="text-[11px] font-semibold text-text-primary">
+                Elegir dirección guardada
+              </label>
+              <select
+                id="direccion-guardada-selector"
+                value={selectedSaved.id}
+                onChange={(e) => setSelectedAddressId(e.target.value)}
+                className="wf-input px-2 py-1.5 text-[12px] bg-white text-text-primary"
+              >
+                {direccionesGuardadas.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.etiqueta ? `${item.etiqueta} — ` : ""}
+                    {item.direccion}, {item.distrito}
+                    {item.predeterminada ? " (predeterminada)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       )}
       {avisoDireccion && (
@@ -177,7 +264,7 @@ export function DireccionForm({
           aria-invalid={Boolean(distritoError)} aria-describedby={distritoError ? "direccion-distrito-error" : undefined}
           className="wf-input px-2 py-2.5 text-sm">
           <option value="">Elige un distrito</option>
-          {DISTRITOS_LIMA.map((d) => <option key={d} value={d}>{d}</option>)}
+          {distritosOpciones.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
         {distritoError && <span id="direccion-distrito-error" className="text-[12px] text-error-default">{distritoError}</span>}
       </div>
