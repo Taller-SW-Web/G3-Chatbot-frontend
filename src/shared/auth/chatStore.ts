@@ -25,13 +25,19 @@ type ChatState = {
   authOpen: boolean;
   /** Pestaña con la que abre el modal de acceso (no se persiste). */
   authVista: "login" | "registro";
-  /** Resumen del último pedido confirmado (pantalla /exito). */
+    /** Resumen del último pedido confirmado (pantalla /exito). */
   ultimoPedido: UltimoPedido;
   /**
-   * Primer mensaje que Home deja para la conversación recién creada; el chat lo envía una
-   * sola vez y lo limpia. Es transitorio: no se persiste.
+   * Primer mensaje que deja otra pantalla (Home o tarjetas de pedidos/postventa)
+   * para la conversación recién creada; el chat lo envía una sola vez y lo limpia.
+   * Es transitorio: no se persiste.
    */
   primerMensaje: string | null;
+  /**
+   * Acción directa inicial que deja otra pantalla para una conversación nueva;
+   * el chat la ejecuta una sola vez y la limpia. Es transitoria: no se persiste.
+   */
+  primeraAccion: PrimeraAccionChat | null;
   /** Última conversación abierta: ubica el carrito anónimo desde /carrito. */
   ultimaConversacionId: string | null;
   setUltimaConversacionId: (id: string | null) => void;
@@ -51,10 +57,17 @@ type ChatState = {
   abrirRegistro: () => void;
   setUltimoPedido: (p: UltimoPedido) => void;
   setPrimerMensaje: (m: string | null) => void;
+  setPrimeraAccion: (a: PrimeraAccionChat | null) => void;
   logout: () => void;
 };
 
 const carritoVacio: CarritoUI = { lineas: [], subtotal: 0, count: 0 };
+
+/** Acción directa inicial para una conversación nueva (sin persistencia). */
+export type PrimeraAccionChat = {
+  tipo: string;
+  payload?: Record<string, unknown>;
+};
 
 /** Resumen del último pedido confirmado (pantalla /exito). */
 export type UltimoPedido = {
@@ -123,6 +136,7 @@ export const useChatStore = create<ChatState>()(
       authVista: "login",
       ultimoPedido: null,
       primerMensaje: null,
+      primeraAccion: null,
       ultimaConversacionId: null,
       setUltimaConversacionId: (ultimaConversacionId) => set({ ultimaConversacionId }),
       setToken: (accessToken) => {
@@ -158,6 +172,7 @@ export const useChatStore = create<ChatState>()(
       abrirRegistro: () => set({ authOpen: true, authVista: "registro" }),
       setUltimoPedido: (ultimoPedido) => set({ ultimoPedido }),
       setPrimerMensaje: (primerMensaje) => set({ primerMensaje }),
+      setPrimeraAccion: (primeraAccion) => set({ primeraAccion }),
       logout: () => {
         sincronizarCookieSesion(false);
         syncCartPresenceCookie(false);
@@ -174,6 +189,8 @@ export const useChatStore = create<ChatState>()(
           carrito: carritoVacio,
           accionPendiente: null,
           ultimoPedido: null,
+          primerMensaje: null,
+          primeraAccion: null,
           ultimaConversacionId: null,
           chatSid: null,
         });
