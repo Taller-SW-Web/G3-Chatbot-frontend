@@ -195,6 +195,9 @@ export function renderBloque(
         <div key={clave} className="mt-2">
           <SelectorVarianteChat
             productId={pedido.productId}
+            name={pedido.name}
+            image={pedido.image}
+            busy={actionsBusy}
             faltantes={pedido.faltantes}
             seleccionInicial={pedido.seleccion}
             onAccion={onQuickAction}

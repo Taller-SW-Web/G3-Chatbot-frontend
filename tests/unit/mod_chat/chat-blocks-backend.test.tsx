@@ -164,6 +164,33 @@ describe("chat blocks with the backend contract", () => {
     expect(h.push).not.toHaveBeenCalled();
   });
 
+  it("shows selector product context and loading state", async () => {
+    h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+    const selector = { id: "s-new", tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", name: "Producto", image: "https://cdn.example.com/item.jpg", faltantes: ["color"], seleccion: { talla: "42" } } } as Bloque;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onAction = vi.fn();
+    const view = (busy: boolean) => <QueryClientProvider client={client}><MessageBubble rol="bot" texto="" bloques={[selector]} onQuickAction={onAction} actionsBusy={busy} /></QueryClientProvider>;
+    const { rerender } = render(view(false));
+    expect(await screen.findByRole("img", { name: "Producto" })).toBeTruthy();
+    expect(screen.getByText("Producto")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "negro" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+    rerender(view(true));
+    expect(screen.getByText("A?adiendo?")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
+    rerender(view(false));
+    expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "negro" }));
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps old selector payloads working with a detail name and no image", async () => {
+    h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+    bubble([{ id: "old", tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", faltantes: ["color"] } } as Bloque], vi.fn());
+    expect(await screen.findByText("Nike Revolution 7")).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
   it("renders SELECTOR_VARIANTE options and sends the add action once complete", async () => {
     h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
     const onAction = vi.fn();
