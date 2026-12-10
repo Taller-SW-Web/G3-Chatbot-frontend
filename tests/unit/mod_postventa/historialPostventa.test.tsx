@@ -74,11 +74,32 @@ describe("HistorialPostventa y bloques", () => {
     expect(screen.getByText("Recibida")).toBeDefined();
   });
 
-  it("HistorialDevoluciones muestra estado vacío y navega", async () => {
+  it("HistorialDevoluciones dispara MIS_DEVOLUCIONES desde el estado vacío y mantiene fallback sin callback (#253)", async () => {
+    const onConsultarAsistente = vi.fn();
     listarDevoluciones.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
 
-    renderWithClient(<HistorialDevoluciones />);
+    const { unmount } = renderWithClient(
+      <HistorialDevoluciones onConsultarAsistente={onConsultarAsistente} />
+    );
 
+    expect(await screen.findByRole("heading", { name: /SIN SOLICITUDES/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
+    expect(onConsultarAsistente).toHaveBeenCalledWith("MIS_DEVOLUCIONES");
+    expect(push).not.toHaveBeenCalled();
+    unmount();
+
+    listarDevoluciones.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const { unmount: unmountBusy } = renderWithClient(
+      <HistorialDevoluciones onConsultarAsistente={vi.fn()} chatOcupado />
+    );
+    expect(await screen.findByRole("heading", { name: /SIN SOLICITUDES/i })).toBeDefined();
+    expect(
+      (screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+    unmountBusy();
+
+    listarDevoluciones.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderWithClient(<HistorialDevoluciones />);
     expect(await screen.findByRole("heading", { name: /SIN SOLICITUDES/i })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
     expect(push).toHaveBeenCalledWith("/");
@@ -116,11 +137,32 @@ describe("HistorialPostventa y bloques", () => {
     expect(screen.getByText("En revisión")).toBeDefined();
   });
 
-  it("HistorialReclamos muestra estado vacío y navega", async () => {
+  it("HistorialReclamos dispara MIS_RECLAMOS desde el estado vacío y mantiene fallback sin callback (#253)", async () => {
+    const onConsultarAsistente = vi.fn();
     listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
 
-    renderWithClient(<HistorialReclamos />);
+    const { unmount } = renderWithClient(
+      <HistorialReclamos onConsultarAsistente={onConsultarAsistente} />
+    );
 
+    expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
+    expect(onConsultarAsistente).toHaveBeenCalledWith("MIS_RECLAMOS");
+    expect(push).not.toHaveBeenCalled();
+    unmount();
+
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const { unmount: unmountBusy } = renderWithClient(
+      <HistorialReclamos onConsultarAsistente={vi.fn()} chatOcupado />
+    );
+    expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
+    expect(
+      (screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+    unmountBusy();
+
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderWithClient(<HistorialReclamos />);
     expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
     expect(push).toHaveBeenCalledWith("/");

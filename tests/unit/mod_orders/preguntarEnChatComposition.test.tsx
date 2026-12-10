@@ -174,4 +174,32 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
     );
     expect((await screen.findByRole("alert")).textContent).toMatch(/No pudimos abrir el chat/i);
   });
+
+  it("PedidosContent abre conversación con acción directa en estados vacíos (MIS_PEDIDOS, MIS_DEVOLUCIONES, MIS_RECLAMOS) (#253)", async () => {
+    h.listarPedidos.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+    h.listarDevoluciones.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+    h.listarReclamos.mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+
+    renderWithQuery(<PedidosContent />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith("/chat/conv-240"));
+    expect(useChatStore.getState().primeraAccion).toEqual({ tipo: "MIS_PEDIDOS" });
+    expect(useChatStore.getState().primerMensaje).toBeNull();
+
+    fireEvent.click(screen.getByText("Reembolso/Cambio"));
+    fireEvent.click(await screen.findByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
+    await waitFor(() =>
+      expect(useChatStore.getState().primeraAccion).toEqual({ tipo: "MIS_DEVOLUCIONES" })
+    );
+    expect(useChatStore.getState().primerMensaje).toBeNull();
+
+    fireEvent.click(screen.getByText("Reclamos"));
+    fireEvent.click(await screen.findByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
+    await waitFor(() =>
+      expect(useChatStore.getState().primeraAccion).toEqual({ tipo: "MIS_RECLAMOS" })
+    );
+    expect(useChatStore.getState().primerMensaje).toBeNull();
+    expect(h.push).toHaveBeenCalledTimes(3);
+  });
 });
