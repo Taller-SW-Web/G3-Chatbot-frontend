@@ -91,6 +91,7 @@ export function SelectorVarianteChat({
     producto.missingData?.length || !canAddWithAvailability(producto.availability)) {
     return <p role="status" className="text-[13px] text-text-secondary">No podemos agregar este producto ahora. Vuelve a consultar en un momento.</p>;
   }
+  const imagenProducto = image ?? producto.image;
   const atributos = faltantes.filter((f) => f === "talla" || f === "color");
 
   function elegir(atributo: string, valor: string) {
@@ -109,10 +110,10 @@ export function SelectorVarianteChat({
       className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-3"
     >
       <div className="flex items-center gap-2">
-        {image && <ProductImage src={image} alt={name || producto.name} className="h-12 w-12" />}
+        {imagenProducto && <ProductImage src={imagenProducto} alt={name || producto.name} className="h-12 w-12" />}
         <p className="font-semibold">{name || producto.name}</p>
       </div>
-      {busy && <p role="status" aria-live="polite">A?adiendo?</p>}
+      {enviado && busy && <p role="status" aria-live="polite">Añadiendo…</p>}
       <fieldset disabled={busy || enviado} aria-busy={busy} className="flex flex-col gap-3">
       {atributos.map((atributo) => (
         <SelectorVariante

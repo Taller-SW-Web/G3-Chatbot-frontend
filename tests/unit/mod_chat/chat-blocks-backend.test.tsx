@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { MessageBubble } from "@/modules/mod-chat/ui/MessageBubble";
@@ -176,7 +176,7 @@ describe("chat blocks with the backend contract", () => {
     fireEvent.click(screen.getByRole("button", { name: "negro" }));
     expect(onAction).toHaveBeenCalledTimes(1);
     rerender(view(true));
-    expect(screen.getByText("A?adiendo?")).toBeTruthy();
+    expect(screen.getByText("Añadiendo…")).toBeTruthy();
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
     rerender(view(false));
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(false);
@@ -184,9 +184,31 @@ describe("chat blocks with the backend contract", () => {
     expect(onAction).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps old selector payloads working with a detail name and no image", async () => {
+  it("keeps old selector payloads working with a detail name and image", async () => {
     h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
     bubble([{ id: "old", tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", faltantes: ["color"] } } as Bloque], vi.fn());
+    expect(await screen.findByText("Nike Revolution 7")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Nike Revolution 7" }).getAttribute("src")).toBe(PRODUCTO.image);
+  });
+
+  it("shows loading only for the selector that submitted", async () => {
+    h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+    const makeSelector = (id: string) => ({ id, tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", faltantes: ["color"], seleccion: { talla: "42" } } }) as Bloque;
+    const selectors = [makeSelector("first"), makeSelector("second")];
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = (busy: boolean) => <QueryClientProvider client={client}><MessageBubble rol="bot" texto="" bloques={selectors} onQuickAction={vi.fn()} actionsBusy={busy} /></QueryClientProvider>;
+    const { rerender } = render(view(false));
+    await screen.findAllByRole("button", { name: "negro" });
+    const blocks = screen.getAllByTestId("bloque-selector-variante");
+    fireEvent.click(within(blocks[0]).getByRole("button", { name: "negro" }));
+    rerender(view(true));
+    expect(within(blocks[0]).getByText("Añadiendo…")).toBeTruthy();
+    expect(within(blocks[1]).queryByText("Añadiendo…")).toBeNull();
+  });
+
+  it("does not render an image if neither payload nor detail supplies one", async () => {
+    h.detalle.mockResolvedValue(mapProductDetail({ ...PRODUCTO, image: null }));
+    bubble([{ id: "no-image", tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", faltantes: ["color"] } } as Bloque], vi.fn());
     expect(await screen.findByText("Nike Revolution 7")).toBeTruthy();
     expect(screen.queryByRole("img")).toBeNull();
   });
