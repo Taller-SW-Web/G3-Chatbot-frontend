@@ -38,6 +38,8 @@
   /* Semantic */
   --color-success-default: #2f9e44;
   --color-success-background: #ebfbee;
+  /* Texto de éxito sobre blanco: #2f9e44 daba 3,44:1 (13 px); #1e7e34 da 5,14:1. */
+  --color-success-strong: #1e7e34;
   --color-warning-default: #f08c00;
   --color-warning-background: #fff9db;
   --color-error-default: #e03131;

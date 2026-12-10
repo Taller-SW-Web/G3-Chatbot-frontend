@@ -262,7 +262,8 @@ describe("AuthModal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Reenviar correo" }));
     await waitFor(() => expect(api.reenviarVerificacion).toHaveBeenCalledWith("ana@ejemplo.pe"));
-    expect(await screen.findByText(/Si hay una cuenta pendiente con ese correo/)).toBeDefined();
+    const aviso = await screen.findByText(/Si hay una cuenta pendiente con ese correo/);
+    expect(aviso.className).toContain("text-success-strong");
 
     fireEvent.click(screen.getByRole("button", { name: "YA VERIFIQUÉ, INICIAR SESIÓN" }));
     expect(screen.getByRole("button", { name: "ENTRAR" })).toBeDefined();
@@ -306,6 +307,8 @@ describe("AuthModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "ENVIARME UN ENLACE NUEVO" }));
 
     await waitFor(() => expect(api.reenviarVerificacion).toHaveBeenCalledWith("ana@ejemplo.pe"));
+    const mensajeForm = await screen.findByText(/Si hay una cuenta pendiente con ese correo/);
+    expect(mensajeForm.className).toContain("text-success-strong");
     fireEvent.click(screen.getByRole("button", { name: "Volver a iniciar sesión" }));
     expect(screen.getByRole("button", { name: "ENTRAR" })).toBeDefined();
   });
