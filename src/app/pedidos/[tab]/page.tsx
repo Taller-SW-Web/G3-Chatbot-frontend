@@ -1,7 +1,6 @@
 import { AppShell } from "@/shared/ui/shell/AppShell";
-import { OrderHistoryPage } from "@/modules/mod-orders/public";
-import { HistorialDevoluciones, HistorialReclamos } from "@/modules/mod-postventa/public";
 import { AuthGuard } from "@/shared/auth/AuthGuard";
+import { PedidosContent } from "../PedidosContent";
 
 const TABS = ["proceso", "entregados", "reembolso", "reclamos"] as const;
 type Tab = (typeof TABS)[number];
@@ -17,13 +16,7 @@ export default async function PedidosTabRoute({
   return (
     <AppShell initialScreen="pedidos">
       <AuthGuard>
-        <OrderHistoryPage
-          initialTab={initialTab}
-          slots={{
-            reembolso: <HistorialDevoluciones />,
-            reclamos: <HistorialReclamos />,
-          }}
-        />
+        <PedidosContent initialTab={initialTab} />
       </AuthGuard>
     </AppShell>
   );
