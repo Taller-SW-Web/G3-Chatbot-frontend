@@ -2,7 +2,7 @@
  * Credencial server-side del consumidor `g3-chatbot-frontend` en Kong Konnect (#234).
  *
  * Solo variable de servidor (`GATEWAY_API_KEY`, nunca `NEXT_PUBLIC_*`): el navegador
- * jamás conoce esta clave; el middleware de Next.js la inyecta antes del rewrite a Kong.
+ * jamás conoce esta clave; el proxy de Next.js (`src/proxy.ts`) la inyecta antes del rewrite a Kong.
  */
 export const GATEWAY_API_KEY_HEADER = "apikey";
 

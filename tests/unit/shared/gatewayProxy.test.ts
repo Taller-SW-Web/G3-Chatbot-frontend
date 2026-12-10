@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NextRequest } from "next/server";
-import { config, middleware } from "@/middleware";
+import { config, proxy } from "@/proxy";
 import {
   applyGatewayApiKeyHeader,
   GATEWAY_API_KEY_HEADER,
   resolveGatewayApiKey,
 } from "@/shared/config/gatewayApiKey";
 
-describe("gatewayApiKey & Next.js middleware (#234)", () => {
+describe("gatewayApiKey & Next.js proxy (#234)", () => {
   const originalKey = process.env.GATEWAY_API_KEY;
 
   afterEach(() => {
@@ -43,17 +43,17 @@ describe("gatewayApiKey & Next.js middleware (#234)", () => {
     expect(updated?.get("accept")).toBe("application/json");
   });
 
-  it("middleware propaga apikey al upstream solo cuando GATEWAY_API_KEY está configurada", () => {
+  it("proxy propaga apikey al upstream solo cuando GATEWAY_API_KEY está configurada", () => {
     delete process.env.GATEWAY_API_KEY;
     const reqNoKey = new NextRequest("https://app.example.com/api/v1/catalogo/productos");
-    const resNoKey = middleware(reqNoKey);
+    const resNoKey = proxy(reqNoKey);
     expect(resNoKey.headers.get("x-middleware-request-apikey")).toBeNull();
 
     process.env.GATEWAY_API_KEY = "prod-konnect-key";
     const reqWithKey = new NextRequest("https://app.example.com/api/v1/catalogo/productos", {
       headers: { apikey: "client-attempt" },
     });
-    const resWithKey = middleware(reqWithKey);
+    const resWithKey = proxy(reqWithKey);
     expect(resWithKey.headers.get("x-middleware-request-apikey")).toBe("prod-konnect-key");
     // Nunca expone la clave en headers de respuesta al navegador.
     expect(resWithKey.headers.get("apikey")).toBeNull();

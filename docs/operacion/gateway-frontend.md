@@ -12,7 +12,7 @@ mediante `rewrites` hacia `API_PROXY_TARGET` ([ADR-0023](https://github.com/Tall
    - `API_PROXY_TARGET=https://<gateway>.up.railway.app`
 3. *(Kong Konnect `key-auth`, #234)* Configurar `GATEWAY_API_KEY` (solo servidor,
    **nunca** `NEXT_PUBLIC_*`) con la credencial de `key-auth` del consumidor
-   `g3-chatbot-frontend` en Kong Konnect. El middleware (`src/middleware.ts`)
+   `g3-chatbot-frontend` en Kong Konnect. El proxy de Next.js (`src/proxy.ts`)
    inyecta la cabecera `apikey` únicamente en `/api/v1/*` antes del rewrite sin
    exponerla al navegador ni bufferizar SSE.
    - **Orden sin caída:** desplegar primero `GATEWAY_API_KEY` en Vercel y **después**
