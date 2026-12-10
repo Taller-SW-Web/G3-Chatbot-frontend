@@ -15,6 +15,9 @@ it("mantiene el descuento en una línea y alineado a la derecha", () => {
   expect(value?.className).toContain("inline-flex");
   expect(value?.className).toContain("whitespace-nowrap");
   expect(value?.className).toContain("shrink-0");
-  expect(value?.className).toContain("text-success-default");
+  // `--color-success-strong` (#1e7e34) da 5,14:1 sobre blanco a 13 px (WCAG 1.4.3).
+  // #2f9e44 daba 3,44:1 y fue el serious de axe en la evidencia de #214.
+  expect(value?.className).toContain("text-success-strong");
+  expect(value?.className).not.toContain("text-success-default");
   expect(row.className).toContain("justify-between");
 });
