@@ -48,7 +48,7 @@ export function BotFeedback({ text, mensajeId }: { text: string; mensajeId: stri
         {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
       </button>
       <span aria-live="polite" className="text-[11px] font-semibold">
-        {copied && <span className="text-success-default">¡Copiado!</span>}
+        {copied && <span className="text-success-strong">¡Copiado!</span>}
         {copia === "fallo" && <span className="text-error-default">No pudimos copiar</span>}
       </span>
     </div>
