@@ -23,6 +23,13 @@ export type {
 export { reenviarConfirmacionUseCase } from "./application/reenviarConfirmacionUseCase";
 export { mensajeReenvio } from "./application/errors/confirmacionMensajes";
 
+/** Elegibilidad de reclamo (frontend#254): fuente única para la UI y otros módulos. */
+export {
+  ESTADO_PEDIDO_SIN_COMPRA,
+  motivoReclamoNoDisponible,
+  pedidoAdmiteReclamo,
+} from "./domain/utils/elegibilidadReclamo";
+
 /** Puerto cableado de pedidos: otros módulos lo consumen sin tocar el adapter. */
 export { pedidosApi as pedidosPort } from "./adapters/pedidosApi";
 

@@ -9,6 +9,13 @@
 
 Historial de pedidos por estado, detalle, seguimiento del despacho y reenvío de confirmación. El CSAT de la entrega es de `mod-postventa`: se inyecta como slot (`csatSlot`) desde `app/pedido/page.tsx` solo cuando el pedido está `ENTREGADO` y `csatEnviado` es falso, así que `mod-orders` no conoce `mod-postventa`. Las pestañas de devoluciones y reclamos se inyectan igual desde `app/pedidos/page.tsx`.
 
+El detalle del pedido ofrece "Crear reclamo" (frontend#254) para todo pedido que no
+esté `CREADO`: navega a `/reclamo?pedidoId=…` por ruta, sin importar `mod-postventa`.
+La regla vive en `domain/utils/elegibilidadReclamo.ts` y se publica en `public.ts`;
+para `CREADO` el botón queda deshabilitado con el motivo visible ("Podrás crear un
+reclamo cuando se confirme el pago del pedido"). Ventas valida el resto de casos al
+registrar (SPEC-19 Req. 4).
+
 ## Capacidades (specs)
 
 `modules.manifest.json` declara `consulta-estado-pedido`, `seguimiento-despacho`, `notificacion-confirmacion`, `grabacion-pedido` y `retroalimentacion-cliente`. La última se declara porque `mod-orders` decide **cuándo** renderizar el slot CSAT del detalle (`OrderDetailPage.tsx`); el dueño canónico de la capacidad sigue siendo `mod-postventa`, que aporta el componente `DeliveryRating`, el endpoint `POST /pedidos/{pedidoId}/csat` y su estado. Declararla aquí mantiene la matriz módulo→spec alineada con la UI que ya se renderiza, sin mover la propiedad.
@@ -17,7 +24,7 @@ Historial de pedidos por estado, detalle, seguimiento del despacho y reenvío de
 
 | Tipo | Archivo | Qué expone |
 |---|---|---|
-| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, casos de uso y tipos |
+| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, regla de elegibilidad de reclamo, casos de uso y tipos |
 
 Los bloques `ListaPedidos` y `EstadoPedido` siguen el contrato de `datos` del delta M5
 (`pedidoId`, `fecha`, `total`, `estado`, `estadoEtiqueta`, `canal`; `hitos` y `seguimiento`), y sus
@@ -56,7 +63,7 @@ Mientras backend#361 no esté mergeado, la UI no inventa el desglose ni duplica 
 
 ## Pruebas
 
-- Unitarias: `tests/unit/mod_orders/` (9 archivos)
+- Unitarias: `tests/unit/mod_orders/` (12 archivos)
 
 ## Reglas
 
