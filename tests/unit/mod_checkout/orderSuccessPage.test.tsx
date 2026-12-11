@@ -100,12 +100,30 @@ describe("OrderSuccessPage: confirmación real sin datos demo (SPEC-16, SPEC-24)
     expect(screen.queryByText(/¡PEDIDO CONFIRMADO!/)).toBeNull();
   });
 
-  it("en incógnito permite volver a mis pedidos o seguir comprando", () => {
+  it("en incógnito permite volver a mis pedidos o seguir comprando con botones de ancho completo", () => {
     render(<OrderSuccessPage />);
-    fireEvent.click(screen.getByRole("button", { name: "VER MIS PEDIDOS" }));
+
+    const container = screen.getByTestId("pedido-no-encontrado");
+    expect(container.className).toContain("items-center");
+
+    const verPedidosBtn = screen.getByRole("button", { name: "VER MIS PEDIDOS" });
+    const seguirComprandoBtn = screen.getByRole("button", { name: "SEGUIR COMPRANDO" });
+
+    for (const btn of [verPedidosBtn, seguirComprandoBtn]) {
+      expect(btn.className).toContain("wf-btn");
+      expect(btn.className).toContain("w-full");
+      expect(btn.className).toContain("whitespace-nowrap");
+      expect(btn.className).not.toContain("max-w-xs");
+    }
+
+    expect(verPedidosBtn.className).toContain("bg-action-primary");
+    expect(seguirComprandoBtn.className).toContain("bg-white");
+    expect(seguirComprandoBtn.className).toContain("border-border-default");
+
+    fireEvent.click(verPedidosBtn);
     expect(navMock.push).toHaveBeenCalledWith("/pedidos");
 
-    fireEvent.click(screen.getByRole("button", { name: "SEGUIR COMPRANDO" }));
+    fireEvent.click(seguirComprandoBtn);
     expect(navMock.push).toHaveBeenCalledWith("/");
   });
 

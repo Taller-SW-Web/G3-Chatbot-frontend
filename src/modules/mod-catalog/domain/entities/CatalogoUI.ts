@@ -1,4 +1,5 @@
 import { parseAmount, parseIsoDate, type OfferPrice } from "@/modules/mod-catalog/domain/entities/PromocionesUI";
+import { sortTallas } from "@/modules/mod-catalog/domain/utils/sortTallas";
 /** Catálogo con datos de las herramientas (SPEC-06 Req. 1, SPEC-09 Req. 1, 3).
  *
  * Formas que emite el backend (`CARRUSEL_PRODUCTOS`, `DETALLE_PRODUCTO`):
@@ -284,7 +285,9 @@ export function mapProductDetail(data: BackendProductDetail): CatalogDetail {
   const missingData = missingProductData(data);
   const name = toText(data.name) ?? toText(data.product_id) ?? "Producto";
   const variants = data.has_variants === false ? [] : productVariants(data.variants);
-  const tallas = [...new Set(variants.map((v) => v.talla).filter(Boolean))] as string[];
+  const tallas = sortTallas([
+    ...new Set(variants.map((v) => v.talla).filter((t): t is string => Boolean(t))),
+  ]);
   const colores = [...new Set(variants.map((v) => v.color).filter(Boolean))] as string[];
   return {
     product_id: toText(data.product_id) ?? "",
