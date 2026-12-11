@@ -7,8 +7,10 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { TruckIcon, CheckIcon, RefreshIcon, FileAlertIcon, XIcon, MessagePlusIcon } from "@/shared/ui/icons";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { container } from "@/shared/di/container";
-
-type Tab = "proceso" | "entregados" | "reembolso" | "reclamos";
+import { FiltroFechasPedidos } from "@/modules/mod-orders/ui/FiltroFechasPedidos";
+import type { FiltroFechasPedidos as RangoFechas } from "@/modules/mod-orders/ports/pedidosPort";
+import { TABS_HISTORIAL, rutaHistorial } from "@/modules/mod-orders/ui/orderHistoryTabs";
+import type { TabHistorial } from "@/modules/mod-orders/ui/orderHistoryTabs";
 
 /**
  * Contenido de las pestañas de postventa. Lo inyecta el composition root
@@ -20,8 +22,7 @@ export type OrderHistorySlots = {
   reclamos?: ReactNode;
 };
 
-const TABS: Tab[] = ["proceso", "entregados", "reembolso", "reclamos"];
-const TAB_LABEL: Record<Tab, string> = {
+const TAB_LABEL: Record<TabHistorial, string> = {
   proceso: "En proceso",
   entregados: "Finalizados",
   reembolso: "Reembolso/Cambio",
@@ -31,6 +32,9 @@ const TAB_LABEL: Record<Tab, string> = {
 /** Pedidos por página del historial; "Ver más" pide la siguiente (SPEC-17 · alcance). */
 export const PEDIDOS_POR_PAGINA = 20;
 
+/** Rango invertido: se valida en el formulario y no se llama a Ventas (SPEC-17 Req. 1). */
+export const MENSAJE_RANGO_INVERTIDO = "La fecha «Desde» no puede ser posterior a «Hasta».";
+
 const DATE = new Intl.DateTimeFormat("es-PE", { day: "2-digit", month: "short", year: "numeric" });
 
 function formatDate(value: string | null | undefined): string {
@@ -39,7 +43,7 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : DATE.format(date);
 }
 
-/** `/pedidos` pestañas En proceso/Finalizados/Reembolsos/Reclamos. SPEC-17,18,21,22 */
+/** `/pedidos/<tab>` pestañas En proceso/Finalizados/Reembolsos/Reclamos. SPEC-17,18,21,22 */
 export function OrderHistoryPage({
   initialTab = "proceso",
   slots,
@@ -47,7 +51,7 @@ export function OrderHistoryPage({
   onConsultarAsistente,
   chatOcupado = false,
 }: {
-  initialTab?: Tab;
+  initialTab?: TabHistorial;
   slots?: OrderHistorySlots;
   /** Abre una conversación nueva sobre el pedido (SPEC-05 Req. 13, RN-CNV-31). */
   onPreguntarEnChat?: (mensaje: string) => void;
@@ -55,17 +59,91 @@ export function OrderHistoryPage({
   onConsultarAsistente?: (accion: string) => void;
   chatOcupado?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<TabHistorial>(initialTab);
+  const [tabRuta, setTabRuta] = useState<TabHistorial>(initialTab);
+  // `desde`/`hasta` son el borrador del formulario; `filtro` es lo aplicado a la
+  // consulta, para que un rango inválido no dispare ninguna petición.
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
+  const [filtro, setFiltro] = useState<RangoFechas>({});
+  const [errorRango, setErrorRango] = useState<string | null>(null);
   const router = useRouter();
 
+  // La ruta es la fuente de verdad (back/forward entre pestañas). El estado
+  // local mantiene el cambio inmediato al hacer clic; cuando la ruta entrega
+  // otra pestaña, se sincroniza sin desmontar la lista ni refetchear.
+  if (tabRuta !== initialTab) {
+    setTabRuta(initialTab);
+    setTab(initialTab);
+  }
+
+  const esTabPedidos = tab === "proceso" || tab === "entregados";
+  const hayFiltro = Boolean(filtro.desde || filtro.hasta);
+
+  const cambiarDesde = (valor: string) => {
+    setDesde(valor);
+    setErrorRango(null);
+  };
+
+  const cambiarHasta = (valor: string) => {
+    setHasta(valor);
+    setErrorRango(null);
+  };
+
+  const aplicarFiltro = () => {
+    if (desde && hasta && desde > hasta) {
+      setErrorRango(MENSAJE_RANGO_INVERTIDO);
+      return;
+    }
+    setErrorRango(null);
+    setFiltro({ ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) });
+  };
+
+  const limpiarFiltro = () => {
+    setDesde("");
+    setHasta("");
+    setErrorRango(null);
+    setFiltro({});
+  };
+
+  /**
+   * El filtro pertenece a las pestañas de pedidos: se conserva al pasar entre
+   * "En proceso" y "Finalizados" (mismo listado, distinto agrupamiento) y se
+   * limpia al entrar a "Reembolso/Cambio" o "Reclamos" para no arrastrar un
+   * rango oculto que esas pestañas no muestran ni envían (SPEC-17 Req. 1).
+   * La pestaña vive en la URL: `replace` evita apilar historial por cada clic
+   * y `scroll: false` conserva la posición de la lista.
+   */
+  function cambiarTab(siguiente: TabHistorial) {
+    setTab(siguiente);
+    router.replace(rutaHistorial(siguiente), { scroll: false });
+    if (siguiente !== "proceso" && siguiente !== "entregados") limpiarFiltro();
+  }
+
+  function abrirDetalle(pedidoId: string) {
+    const query = new URLSearchParams({ pedidoId, volver: rutaHistorial(tab) });
+    router.push(`/pedido?${query.toString()}`);
+  }
+
+  function abrirSeguimiento(pedidoId: string) {
+    const query = new URLSearchParams({ pedidoId, volver: rutaHistorial(tab) });
+    router.push(`/seguimiento?${query.toString()}`);
+  }
+
   const pedidos = useInfiniteQuery({
-    queryKey: ["pedidos", "historial"],
+    // El rango forma parte de la clave: al aplicarlo o limpiarlo la consulta
+    // vuelve a `initialPageParam: 1` y no se mezclan páginas de dos filtros.
+    queryKey: ["pedidos", "historial", filtro.desde ?? null, filtro.hasta ?? null],
     queryFn: ({ pageParam }) =>
-      container.pedidos.listarPedidos({ page: pageParam, pageSize: PEDIDOS_POR_PAGINA }),
+      container.pedidos.listarPedidos({
+        page: pageParam,
+        pageSize: PEDIDOS_POR_PAGINA,
+        ...filtro,
+      }),
     initialPageParam: 1,
     getNextPageParam: (ultima) =>
       ultima.page * ultima.pageSize < ultima.total ? ultima.page + 1 : undefined,
-    enabled: tab === "proceso" || tab === "entregados",
+    enabled: esTabPedidos,
     retry: false,
   });
 
@@ -75,20 +153,41 @@ export function OrderHistoryPage({
   // las acciones de postventa solo aplican a ENTREGADO.
   const delivered = allOrders.filter((o) => o.estado === "ENTREGADO" || o.estado === "ANULADO");
   const visibleOrders = tab === "proceso" ? inProcess : delivered;
+  // Con filtro activo el vacío no significa "no tienes pedidos", sino que el
+  // rango no tiene resultados: se ofrece limpiar en vez de abrir el asistente.
+  const tituloVacio = hayFiltro
+    ? "SIN PEDIDOS EN ESE RANGO"
+    : tab === "proceso"
+      ? "NO TIENES PEDIDOS EN PROCESO"
+      : "NO TIENES PEDIDOS FINALIZADOS";
+  const detalleVacio = hayFiltro
+    ? "No encontramos pedidos creados entre esas fechas. Prueba con otro rango o limpia el filtro."
+    : tab === "proceso"
+      ? "Aún no tienes pedidos en esta pestaña. ¿Buscas tu próxima compra o necesitas ayuda con un pedido?"
+      : "Aún no tienes pedidos finalizados registrados en tu cuenta.";
 
   return (
     <div className="p-4 flex flex-col gap-3">
       <div className="grid grid-cols-4 gap-1 bg-white border border-border-default rounded-md p-1">
-        {TABS.map((t) => (
-          <button key={t} onClick={() => setTab(t)} aria-pressed={tab === t}
+        {TABS_HISTORIAL.map((t) => (
+          <button key={t} onClick={() => cambiarTab(t)} aria-pressed={tab === t}
             className={`rounded-sm py-2 text-[10px] font-bold tracking-wide transition-colors ${tab === t ? "bg-surface-ink text-text-inverse" : "text-text-secondary"}`}>
             {TAB_LABEL[t]}
           </button>
         ))}
       </div>
 
-      {(tab === "proceso" || tab === "entregados") && (
+      {esTabPedidos && (
         <div className="flex flex-col gap-3">
+          <FiltroFechasPedidos
+            desde={desde}
+            hasta={hasta}
+            error={errorRango}
+            onCambiarDesde={cambiarDesde}
+            onCambiarHasta={cambiarHasta}
+            onAplicar={aplicarFiltro}
+            onLimpiar={limpiarFiltro}
+          />
           {pedidos.isLoading && (
             <div role="status" aria-label="Cargando pedidos" className="flex flex-col gap-3 screen-enter">
               <p className="sr-only">Cargando pedidos…</p>
@@ -139,24 +238,32 @@ export function OrderHistoryPage({
               </div>
               <div className="flex flex-col gap-1 items-center max-w-[280px]">
                 <h3 className="font-heading text-[16px] tracking-wide text-text-primary uppercase">
-                  {tab === "proceso" ? "NO TIENES PEDIDOS EN PROCESO" : "NO TIENES PEDIDOS FINALIZADOS"}
+                  {tituloVacio}
                 </h3>
                 <p className="text-[13px] text-text-secondary leading-relaxed">
-                  {tab === "proceso"
-                    ? "Aún no tienes pedidos en esta pestaña. ¿Buscas tu próxima compra o necesitas ayuda con un pedido?"
-                    : "Aún no tienes pedidos finalizados registrados en tu cuenta."}
+                  {detalleVacio}
                 </p>
               </div>
-              <button
-                type="button"
-                disabled={chatOcupado}
-                onClick={() =>
-                  onConsultarAsistente ? onConsultarAsistente("MIS_PEDIDOS") : router.push("/")
-                }
-                className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                CONSULTAR CON EL ASISTENTE
-              </button>
+              {hayFiltro ? (
+                <button
+                  type="button"
+                  onClick={limpiarFiltro}
+                  className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1"
+                >
+                  LIMPIAR FILTRO
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={chatOcupado}
+                  onClick={() =>
+                    onConsultarAsistente ? onConsultarAsistente("MIS_PEDIDOS") : router.push("/")
+                  }
+                  className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  CONSULTAR CON EL ASISTENTE
+                </button>
+              )}
             </div>
           )}
           {visibleOrders.map((order) => {
@@ -182,12 +289,12 @@ export function OrderHistoryPage({
                   <span>{formatDate(order.fechaCreacion)}</span>
                 </div>
 
-                <button onClick={() => router.push(`/pedido?pedidoId=${encodeURIComponent(order.pedidoId)}`)}
+                <button onClick={() => abrirDetalle(order.pedidoId)}
                   className="wf-btn py-2.5 text-[11px] font-bold bg-white border border-border-default text-text-primary">
                   VER DETALLE
                 </button>
                 <div className="grid grid-cols-2 gap-2 mt-1">
-                  <button onClick={() => router.push(`/seguimiento?pedidoId=${encodeURIComponent(order.pedidoId)}`)}
+                  <button onClick={() => abrirSeguimiento(order.pedidoId)}
                     className="wf-btn py-2.5 text-[11px] font-bold bg-action-primary text-surface-ink inline-flex items-center justify-center gap-1">
                     <TruckIcon size={16} />VER SEGUIMIENTO
                   </button>
@@ -224,7 +331,7 @@ export function OrderHistoryPage({
         </div>
       )}
 
-      {(tab === "proceso" || tab === "entregados") && pedidos.hasNextPage && (
+      {esTabPedidos && pedidos.hasNextPage && (
         <button
           type="button"
           onClick={() => void pedidos.fetchNextPage()}

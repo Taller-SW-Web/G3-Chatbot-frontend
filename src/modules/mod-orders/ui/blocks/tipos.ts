@@ -43,6 +43,9 @@ export type ItemPedidoBloque = {
   descripcion?: string;
   cantidad?: number;
   precioUnitario?: number;
+  talla?: string | null;
+  color?: string | null;
+  variante?: string | null;
 };
 
 /** `ESTADO_PEDIDO.datos.pedido`: resumen más envío e items. */

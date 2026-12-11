@@ -36,7 +36,7 @@ export type DevolucionLinea = {
 
 export const devolucionSchema = z.object({
   tipo: z.enum(["CAMBIO", "DEVOLUCION_DINERO"]),
-  linea: z.string().min(1, "Elige la línea"),
+  linea: z.string().min(1, "Elige el producto"),
   motivo: z.enum(DEVOLUCION_MOTIVO_VALUES),
   descripcion: z.string().max(1000).optional(),
   evidenciaTamano: z

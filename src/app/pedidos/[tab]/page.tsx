@@ -1,18 +1,22 @@
+import { redirect } from "next/navigation";
 import { AppShell } from "@/shared/ui/shell/AppShell";
 import { AuthGuard } from "@/shared/auth/AuthGuard";
+import { RUTA_HISTORIAL_INICIAL, tabHistorialDeRuta } from "@/modules/mod-orders/public";
 import { PedidosContent } from "../PedidosContent";
 
-const TABS = ["proceso", "entregados", "reembolso", "reclamos"] as const;
-type Tab = (typeof TABS)[number];
-
-/** `/pedidos/[tab]`: abre el historial directo en la pestaña (links desde el chat). */
+/**
+ * `/pedidos/[tab]`: abre el historial directo en la pestaña (links desde el chat).
+ * Una pestaña desconocida cae en la pestaña por defecto, nunca en un error.
+ */
 export default async function PedidosTabRoute({
   params,
 }: {
   params: Promise<{ tab: string }>;
 }) {
   const { tab } = await params;
-  const initialTab: Tab = (TABS as readonly string[]).includes(tab) ? (tab as Tab) : "proceso";
+  const initialTab = tabHistorialDeRuta(tab);
+  if (!initialTab) redirect(RUTA_HISTORIAL_INICIAL);
+
   return (
     <AppShell initialScreen="pedidos">
       <AuthGuard>
