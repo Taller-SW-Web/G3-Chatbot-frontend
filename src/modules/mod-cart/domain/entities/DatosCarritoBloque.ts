@@ -10,6 +10,14 @@ export type LineaCarritoBloque = {
   variante?: string | null;
   cantidad: number;
   precio: number;
+  /** Precio de lista; el backend lo manda con la oferta (backend #353). */
+  precio_regular?: number | null;
+  /** Precio efectivo de la línea; si falta, se pinta `precio`. */
+  precio_final?: number | null;
+  /** Ahorro porcentual ya calculado por el backend (sin reglas en el front). */
+  ahorro_pct?: number | null;
+  /** Fin de vigencia de la oferta (ISO 8601 con zona horaria). */
+  oferta_hasta?: string | null;
   disponible: boolean;
   imagen?: string | null;
   nota?: string | null;

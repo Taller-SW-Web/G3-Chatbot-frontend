@@ -12,6 +12,9 @@ export type { AccionRapidaChat } from "./ui/ChatWindow";
 export { mensajePorCodigo } from "./ui/chatPresentacion";
 
 export { useChat } from "./application/useChat";
+export { abrirChatUseCase } from "./application/abrirChatUseCase";
+export type { AbrirChatDeps, InicioChat } from "./application/abrirChatUseCase";
+export { useAbrirChat } from "./application/useAbrirChat";
 export { crearConversacionUseCase } from "./application/crearConversacionUseCase";
 export { ejecutarAccionChatUseCase } from "./application/ejecutarAccionChatUseCase";
 export { MENSAJE_MAX_CARACTERES } from "./application/enviarMensajeUseCase";

@@ -27,6 +27,36 @@ export type ScreenKind =
   | "pedidos" | "pedido" | "seguimiento" | "reclamo" | "devolucion"
   | "cuenta" | "sugerencias" | "verificar-correo";
 
+const PADRE_LOGICO: Partial<Record<ScreenKind, string>> = {
+  carrito: "/",
+  checkout: "/carrito",
+  exito: "/pedidos",
+  buscar: "/",
+  pedidos: "/",
+  pedido: "/pedidos",
+  seguimiento: "/pedidos",
+  reclamo: "/pedidos",
+  devolucion: "/pedidos",
+  cuenta: "/",
+  sugerencias: "/cuenta",
+  "verificar-correo": "/",
+};
+
+function padreLogico(screen: ScreenKind): string {
+  return PADRE_LOGICO[screen] ?? "/";
+}
+
+function tieneHistorialInterno(): boolean {
+  if (typeof window === "undefined") return false;
+  if (window.history.length <= 1) return false;
+  if (document.referrer === "") return true;
+  try {
+    return new URL(document.referrer).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
 /** Layout raíz único (decisión: no duplicar layout.tsx). Orquesta UI. */
 export function AppShell({
   initialScreen,
@@ -157,6 +187,14 @@ export function AppShell({
 
   const esHomeChat = initialScreen === "home" || initialScreen === "chat";
 
+  function volver() {
+    if (tieneHistorialInterno()) {
+      router.back();
+      return;
+    }
+    router.push(padreLogico(initialScreen));
+  }
+
   return (
     <div className="app-shell">
       <header className="sticky top-0 z-20 border-b border-border-inverse bg-surface-ink text-text-inverse">
@@ -168,7 +206,7 @@ export function AppShell({
                 <Menu2Icon size={20} />
               </button>
             ) : (
-              <button aria-label="Volver" onClick={() => router.push("/")}
+              <button aria-label="Volver" onClick={volver}
                 className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
                 <ArrowLeftIcon size={20} />
               </button>

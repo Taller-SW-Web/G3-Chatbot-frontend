@@ -57,7 +57,14 @@ export function humanizarEstado(estado: string): string {
 }
 
 /** Pestaña Reembolso/Cambio del historial de pedidos (SPEC-22). */
-export function HistorialDevoluciones() {
+export function HistorialDevoluciones({
+  onPreguntarEnChat,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre la solicitud (RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const devoluciones = useQuery({
     queryKey: ["devoluciones", "historial"],
@@ -109,22 +116,33 @@ export function HistorialDevoluciones() {
           </button>
         </div>
       )}
-      <ListaDevoluciones devoluciones={(devoluciones.data?.items ?? []).map((d) => ({
-        devolucionId: d.devolucionId,
-        pedidoId: d.pedidoId,
-        tipo: d.tipo,
-        estado: d.estado,
-        estadoEtiqueta: humanizarEstado(d.estado),
-        motivo: d.motivo,
-        fecha: formatDate(d.fechaRegistro),
-        estadoReembolso: d.estadoReembolso ?? undefined,
-      }))} />
+      <ListaDevoluciones
+        devoluciones={(devoluciones.data?.items ?? []).map((d) => ({
+          devolucionId: d.devolucionId,
+          pedidoId: d.pedidoId,
+          tipo: d.tipo,
+          estado: d.estado,
+          estadoEtiqueta: humanizarEstado(d.estado),
+          motivo: d.motivo,
+          fecha: formatDate(d.fechaRegistro),
+          estadoReembolso: d.estadoReembolso ?? undefined,
+        }))}
+        onPreguntarEnChat={onPreguntarEnChat}
+        chatOcupado={chatOcupado}
+      />
     </div>
   );
 }
 
 /** Pestaña Reclamos del historial de pedidos (SPEC-20). */
-export function HistorialReclamos() {
+export function HistorialReclamos({
+  onPreguntarEnChat,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre el reclamo (RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const reclamos = useQuery({
     queryKey: ["reclamos", "historial"],
@@ -176,16 +194,20 @@ export function HistorialReclamos() {
           </button>
         </div>
       )}
-      <ListaReclamos reclamos={(reclamos.data?.items ?? []).map((r) => ({
-        codigoSeguimiento: r.codigoSeguimiento,
-        fecha: formatDate(r.fechaRegistro),
-        pedidoId: r.pedidoId,
-        tipo: r.tipo,
-        motivo: r.motivo,
-        estado: r.estado,
-        estadoEtiqueta: humanizarEstado(r.estado),
-        fechaLimiteSLA: r.fechaLimiteSLA ? formatDate(r.fechaLimiteSLA) : null,
-      }))} />
+      <ListaReclamos
+        reclamos={(reclamos.data?.items ?? []).map((r) => ({
+          codigoSeguimiento: r.codigoSeguimiento,
+          fecha: formatDate(r.fechaRegistro),
+          pedidoId: r.pedidoId,
+          tipo: r.tipo,
+          motivo: r.motivo,
+          estado: r.estado,
+          estadoEtiqueta: humanizarEstado(r.estado),
+          fechaLimiteSLA: r.fechaLimiteSLA ? formatDate(r.fechaLimiteSLA) : null,
+        }))}
+        onPreguntarEnChat={onPreguntarEnChat}
+        chatOcupado={chatOcupado}
+      />
     </div>
   );
 }
