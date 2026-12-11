@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
@@ -123,6 +124,10 @@ export function CheckoutPage() {
   const checkoutKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const { query: carritoQuery } = useCarrito();
+  // SPEC-13 Req. 6 / decisión D1: el checkout muestra el cupón aplicado en
+  // solo lectura. El nombre lo arma el backend como "Cupón <código>".
+  const cuponAplicado =
+    carritoQuery.data?.descuentos?.find((d) => d.nombre.startsWith("Cupón ")) ?? null;
   const queryClient = useQueryClient();
   const customerKey = cliente?.id ?? cliente?.correo;
   const documentoPrevio = getLastCheckoutDocument(customerKey);
@@ -523,6 +528,21 @@ export function CheckoutPage() {
               error={errorCotizacion}
               onReintentar={reintentar}
             />
+          )}
+          {cuponAplicado && (
+            <div
+              data-testid="cupon-checkout"
+              className="rounded-md bg-white border border-border-default p-3 flex items-center justify-between gap-3 text-[13px]"
+            >
+              <span>
+                <span className="text-text-secondary">Cupón aplicado: </span>
+                <span className="font-semibold">{cuponAplicado.nombre}</span>
+                <span className="font-semibold text-success-strong"> · -S/ {Number(cuponAplicado.monto).toFixed(2)}</span>
+              </span>
+              <Link href="/carrito" className="shrink-0 font-semibold underline text-text-secondary hover:text-text-primary">
+                Cambiar
+              </Link>
+            </div>
           )}
           <p className="text-[12px] text-text-secondary">
             El documento del comprobante puede ser distinto al de tu cuenta.
