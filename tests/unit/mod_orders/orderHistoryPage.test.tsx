@@ -28,6 +28,13 @@ function renderPage(ui = <OrderHistoryPage slots={slots()} />) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
+/** Borrador + "APLICAR" del filtro de fechas (#251). */
+function aplicarRango(desde: string, hasta: string) {
+  fireEvent.change(screen.getByLabelText("Desde"), { target: { value: desde } });
+  fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: hasta } });
+  fireEvent.click(screen.getByRole("button", { name: "APLICAR" }));
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   listarPedidos.mockResolvedValue({
@@ -276,5 +283,151 @@ describe("OrderHistoryPage", () => {
     expect(
       (screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00001/i }) as HTMLButtonElement).disabled
     ).toBe(true);
+  });
+
+  it("aplica desde/hasta y reinicia la paginación en la página 1 (#251)", async () => {
+    const pedido = (n: number) => ({
+      pedidoId: `PED-2026-${String(n).padStart(5, "0")}`,
+      canal: "CHATBOT",
+      estado: "EN_PREPARACION",
+      estadoEtiqueta: "En preparación",
+      total: 10,
+      moneda: "PEN",
+      fechaCreacion: "2026-11-10T10:00:00Z",
+    });
+    listarPedidos.mockReset();
+    listarPedidos
+      .mockResolvedValueOnce({ items: Array.from({ length: 20 }, (_, i) => pedido(i + 1)), total: 25, page: 1, pageSize: 20 })
+      .mockResolvedValueOnce({ items: Array.from({ length: 5 }, (_, i) => pedido(i + 21)), total: 25, page: 2, pageSize: 20 })
+      .mockResolvedValueOnce({ items: [pedido(1)], total: 1, page: 1, pageSize: 20 });
+    renderPage();
+
+    expect(await screen.findByText("Pedido PED-2026-00020")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "VER MÁS" }));
+    expect(await screen.findByText("Pedido PED-2026-00025")).toBeDefined();
+    expect(listarPedidos).toHaveBeenLastCalledWith({ page: 2, pageSize: 20 });
+
+    aplicarRango("2026-01-01", "2026-01-31");
+
+    await waitFor(() =>
+      expect(listarPedidos).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 20,
+        desde: "2026-01-01",
+        hasta: "2026-01-31",
+      })
+    );
+    expect(screen.queryByText("Pedido PED-2026-00025")).toBeNull();
+  });
+
+  it("bloquea un rango invertido y no llama a Ventas (#251)", async () => {
+    renderPage();
+    await waitFor(() => expect(listarPedidos).toHaveBeenCalledTimes(1));
+
+    aplicarRango("2026-12-31", "2026-01-01");
+
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toBe("La fecha «Desde» no puede ser posterior a «Hasta».");
+    expect((screen.getByLabelText("Desde") as HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+    expect((screen.getByLabelText("Hasta") as HTMLInputElement).getAttribute("aria-invalid")).toBe("true");
+    // El rango inválido no cambia la queryKey: no hay una segunda petición.
+    expect(listarPedidos).toHaveBeenCalledTimes(1);
+  });
+
+  it("limpiar el filtro vuelve al listado completo (#251)", async () => {
+    renderPage();
+    await waitFor(() => expect(listarPedidos).toHaveBeenCalledTimes(1));
+
+    aplicarRango("2026-01-01", "2026-01-31");
+    await waitFor(() =>
+      expect(listarPedidos).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 20,
+        desde: "2026-01-01",
+        hasta: "2026-01-31",
+      })
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "LIMPIAR" }));
+
+    await waitFor(() => expect(listarPedidos).toHaveBeenLastCalledWith({ page: 1, pageSize: 20 }));
+    expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText("Hasta") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("solo muestra el filtro de fechas en las pestañas de pedidos (#251)", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    expect(screen.getByLabelText("Desde")).toBeDefined();
+
+    fireEvent.click(screen.getByText(/Reembolso\/ ?Cambio/));
+    expect(screen.queryByLabelText("Desde")).toBeNull();
+    expect(screen.queryByLabelText("Hasta")).toBeNull();
+
+    fireEvent.click(screen.getByText("Reclamos"));
+    expect(screen.queryByLabelText("Desde")).toBeNull();
+
+    fireEvent.click(screen.getByText("En proceso"));
+    expect(screen.getByLabelText("Desde")).toBeDefined();
+  });
+
+  it("conserva el filtro entre pestañas de pedidos y lo limpia al salir (#251)", async () => {
+    renderPage();
+    await waitFor(() => expect(listarPedidos).toHaveBeenCalledTimes(1));
+
+    aplicarRango("2026-01-01", "2026-01-31");
+    await waitFor(() =>
+      expect(listarPedidos).toHaveBeenLastCalledWith({
+        page: 1,
+        pageSize: 20,
+        desde: "2026-01-01",
+        hasta: "2026-01-31",
+      })
+    );
+
+    fireEvent.click(screen.getByText("Finalizados"));
+    expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("2026-01-01");
+    // Misma queryKey: cambiar de pestaña de pedidos no vuelve a consultar.
+    expect(listarPedidos).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByText(/Reembolso\/ ?Cambio/));
+    fireEvent.click(screen.getByText("En proceso"));
+
+    expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect(listarPedidos).toHaveBeenLastCalledWith({ page: 1, pageSize: 20 }));
+  });
+
+  it("con un rango sin resultados ofrece limpiar el filtro (#251)", async () => {
+    listarPedidos.mockReset();
+    listarPedidos
+      .mockResolvedValueOnce({
+        items: [
+          {
+            pedidoId: "PED-2026-00001",
+            canal: "CHATBOT",
+            estado: "EN_PREPARACION",
+            estadoEtiqueta: "En preparación",
+            total: 129.9,
+            moneda: "PEN",
+            fechaCreacion: "2026-11-10T10:00:00Z",
+          },
+        ],
+        total: 1,
+        page: 1,
+        pageSize: 20,
+      })
+      .mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 })
+      .mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    aplicarRango("2020-01-01", "2020-01-31");
+
+    await waitFor(() => expect(screen.getByText("SIN PEDIDOS EN ESE RANGO")).toBeDefined());
+    expect(screen.queryByText("NO TIENES PEDIDOS EN PROCESO")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "LIMPIAR FILTRO" }));
+    expect((screen.getByLabelText("Desde") as HTMLInputElement).value).toBe("");
   });
 });
