@@ -269,7 +269,7 @@ describe("AuthModal", () => {
     expect(screen.getByRole("button", { name: "ENTRAR" })).toBeDefined();
   });
 
-  it("ofrece iniciar sesión cuando el correo ya está registrado", async () => {
+  it("muestra la misma pantalla de confirmación sin estilo de error cuando el correo ya existe (#255)", async () => {
     api.registrar.mockRejectedValue(errorCon("CORREO_NO_DISPONIBLE", 409));
     render(<AuthModal />);
 
@@ -277,9 +277,38 @@ describe("AuthModal", () => {
     await waitFor(() => expect(api.obtenerPoliticaContrasena).toHaveBeenCalled());
     registro();
 
-    expect(await screen.findByText(/Si el correo es válido/)).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    expect(await screen.findByText(/REVISA TU CORREO/)).toBeDefined();
+    expect(parrafo(/Te enviamos un enlace a/).textContent).toContain("a*a@ejemplo.pe");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "REGISTRARSE" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "YA VERIFIQUÉ, INICIAR SESIÓN" }));
     expect(screen.getByRole("button", { name: "ENTRAR" })).toBeDefined();
+  });
+
+  it("produce una pantalla visible indistinguible entre un correo nuevo y uno existente (RN-IDE-07, #255)", async () => {
+    api.registrar.mockResolvedValueOnce({
+      estado: "PENDIENTE_VERIFICACION",
+      correoEnmascarado: "a*a@ejemplo.pe",
+    });
+    const first = render(<AuthModal />);
+    fireEvent.click(screen.getByRole("button", { name: "CREAR CUENTA" }));
+    await waitFor(() => expect(api.obtenerPoliticaContrasena).toHaveBeenCalled());
+    registro();
+    await screen.findByText(/REVISA TU CORREO/);
+    const textoNuevo = screen.getByRole("dialog").textContent;
+    first.unmount();
+
+    api.registrar.mockRejectedValueOnce(errorCon("CORREO_NO_DISPONIBLE", 409));
+    render(<AuthModal />);
+    fireEvent.click(screen.getByRole("button", { name: "CREAR CUENTA" }));
+    await waitFor(() => expect(api.obtenerPoliticaContrasena).toHaveBeenCalled());
+    registro();
+    await screen.findByText(/REVISA TU CORREO/);
+    const textoExistente = screen.getByRole("dialog").textContent;
+
+    expect(textoExistente).toBe(textoNuevo);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("marca los campos que rechaza el backend", async () => {

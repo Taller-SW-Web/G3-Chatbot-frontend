@@ -7,12 +7,20 @@ import type {
   CheckoutPort,
   CheckoutSesionData,
   CrearCheckoutInput,
+  DireccionGuardadaDTO,
   ProcesarPagoInput,
   ResultadoPago,
 } from "@/modules/mod-checkout/ports/checkoutPort";
 
 /** Adapter REST de checkout y pago simulado (SPEC-12, SPEC-14). */
 export const checkoutApi: CheckoutPort = {
+  async listarDireccionesGuardadas(): Promise<DireccionGuardadaDTO[]> {
+    const { data } = await http.get("/direcciones", {
+      timeout: apiConfig.timeouts.catalogo,
+    });
+    const raw = (data as { direcciones?: unknown } | null)?.direcciones;
+    return Array.isArray(raw) ? (raw as DireccionGuardadaDTO[]) : [];
+  },
   async iniciarCheckout(input: CrearCheckoutInput, idempotencyKey?: string): Promise<CheckoutSesionData> {
     // The caller keeps the key stable across retries of the same attempt.
     const key = idempotencyKey || newIdempotencyKey();

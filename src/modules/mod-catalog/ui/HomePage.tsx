@@ -172,11 +172,6 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
             {aviso}
           </p>
         )}
-        {agregado && (
-          <p role="status" aria-live="polite" className="rounded-md bg-white border border-border-default px-3 py-2.5 text-[13px]">
-            {agregado}
-          </p>
-        )}
         {promocion && (<>
         <button onClick={abrirOfertas} disabled={creando}
           data-testid="banner-ofertas"
@@ -322,6 +317,17 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
             </div>
           )}
         </div>
+      )}
+
+      {agregado && (
+        <p
+          role="status"
+          aria-live="polite"
+          data-testid="home-agregado"
+          className="fixed bottom-20 left-1/2 z-30 w-[min(92vw,28rem)] -translate-x-1/2 rounded-md border border-border-default bg-white px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          {agregado}
+        </p>
       )}
 
       <div className="flex shrink-0 items-center gap-2 border-t border-border-default bg-surface-cloud px-3 py-3">
