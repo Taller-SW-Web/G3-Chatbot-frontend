@@ -39,6 +39,9 @@ export const pedidosApi: PedidosPort = {
         page: input.page ?? 1,
         pageSize: input.pageSize ?? 10,
         ...(input.estado ? { estado: input.estado } : {}),
+        // SPEC-17 Req. 1: `desde`/`hasta` son `YYYY-MM-DD` y se reenvían sin transformación.
+        ...(input.desde ? { desde: input.desde } : {}),
+        ...(input.hasta ? { hasta: input.hasta } : {}),
       },
       timeout: apiConfig.timeouts.pedidos,
     });
