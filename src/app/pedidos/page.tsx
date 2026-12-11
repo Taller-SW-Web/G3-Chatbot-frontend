@@ -1,13 +1,7 @@
-import { AppShell } from "@/shared/ui/shell/AppShell";
-import { AuthGuard } from "@/shared/auth/AuthGuard";
-import { PedidosContent } from "./PedidosContent";
+import { redirect } from "next/navigation";
+import { RUTA_HISTORIAL_INICIAL } from "@/modules/mod-orders/public";
 
+/** `/pedidos`: canonicaliza a la pestaña por defecto para que "Volver" tenga una ruta estable (#252). */
 export default function PedidosRoute() {
-  return (
-    <AppShell initialScreen="pedidos">
-      <AuthGuard>
-        <PedidosContent />
-      </AuthGuard>
-    </AppShell>
-  );
+  redirect(RUTA_HISTORIAL_INICIAL);
 }

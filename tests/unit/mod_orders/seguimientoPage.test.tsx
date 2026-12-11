@@ -5,11 +5,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SeguimientoPage } from "@/modules/mod-orders/ui/SeguimientoPage";
 
 const push = vi.hoisted(() => vi.fn());
+const back = vi.hoisted(() => vi.fn());
 const params = vi.hoisted(() => ({ value: new URLSearchParams() }));
 const obtenerSeguimientoPedido = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, back }),
   useSearchParams: () => params.value,
 }));
 
@@ -57,7 +58,10 @@ beforeEach(() => {
   obtenerSeguimientoPedido.mockResolvedValue(seguimiento);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("SeguimientoPage", () => {
   it("pide elegir un pedido cuando no hay pedidoId", () => {
@@ -65,7 +69,21 @@ describe("SeguimientoPage", () => {
 
     expect(screen.getByText("Seguimiento del pedido")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "IR A MIS PEDIDOS" }));
-    expect(push).toHaveBeenCalledWith("/pedidos");
+    expect(push).toHaveBeenCalledWith("/pedidos/proceso");
+  });
+
+  it("vuelve a la pestaña del historial si el seguimiento vino de la lista", async () => {
+    params.value = new URLSearchParams(
+      "pedidoId=PED-2026-00002&volver=%2Fpedidos%2Fentregados"
+    );
+    vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+    renderPage();
+
+    expect(await screen.findByText(/Pedido PED-2026-00002/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Volver al historial" }));
+
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("muestra carga mientras consulta el seguimiento", () => {

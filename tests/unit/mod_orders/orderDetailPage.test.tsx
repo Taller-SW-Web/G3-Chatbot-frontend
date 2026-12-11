@@ -6,11 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OrderDetailPage } from "@/modules/mod-orders/ui/OrderDetailPage";
 
 const push = vi.hoisted(() => vi.fn());
+const back = vi.hoisted(() => vi.fn());
 const params = vi.hoisted(() => ({ value: new URLSearchParams() }));
 const obtenerPedido = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, back }),
   useSearchParams: () => params.value,
 }));
 
@@ -63,7 +64,10 @@ beforeEach(() => {
   obtenerPedido.mockResolvedValue(PEDIDO);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("OrderDetailPage", () => {
   it("pide elegir un pedido cuando no hay pedidoId", () => {
@@ -72,7 +76,59 @@ describe("OrderDetailPage", () => {
 
     expect(screen.getByText("Detalle del pedido")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "IR A MIS PEDIDOS" }));
-    expect(push).toHaveBeenCalledWith("/pedidos");
+    expect(push).toHaveBeenCalledWith("/pedidos/proceso");
+  });
+
+  it("vuelve a la pestaña del historial con router.back() si el detalle vino de la lista", async () => {
+    params.value = new URLSearchParams(
+      "pedidoId=PED-2026-00002&volver=%2Fpedidos%2Fentregados"
+    );
+    vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Volver a mis pedidos" }));
+
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("en un enlace directo vuelve al padre lógico y no sale de la app", async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Volver a mis pedidos" }));
+
+    expect(back).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/pedidos/proceso");
+  });
+
+  it("respeta ?tab= cuando no hay ?volver= y cae en la pestaña por defecto si es inválida", async () => {
+    params.value = new URLSearchParams("pedidoId=PED-2026-00002&tab=reclamos");
+    const { unmount } = renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Volver a mis pedidos" }));
+    expect(push).toHaveBeenLastCalledWith("/pedidos/reclamos");
+    unmount();
+
+    params.value = new URLSearchParams("pedidoId=PED-2026-00002&tab=inventada");
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Volver a mis pedidos" }));
+    expect(push).toHaveBeenLastCalledWith("/pedidos/proceso");
+  });
+
+  it.each([
+    "https://evil.example/pedidos/entregados",
+    "//evil.example/pedidos/entregados",
+    "javascript:alert(1)",
+    "/pedidos/inventada",
+    "/pedidos/entregados?x=1",
+  ])("descarta un ?volver= no permitido (%s)", async (volver) => {
+    params.value = new URLSearchParams({ pedidoId: "PED-2026-00002", volver });
+    vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Volver a mis pedidos" }));
+
+    expect(back).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/pedidos/proceso");
   });
 
   it("renderiza cabecera, items, envío e historial reales", async () => {

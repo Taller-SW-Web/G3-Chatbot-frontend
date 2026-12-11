@@ -4,6 +4,8 @@
  */
 export { OrderHistoryPage } from "./ui/OrderHistoryPage";
 export type { OrderHistorySlots } from "./ui/OrderHistoryPage";
+export { RUTA_HISTORIAL_INICIAL, tabHistorialDeRuta } from "./ui/orderHistoryTabs";
+export type { TabHistorial } from "./ui/orderHistoryTabs";
 export { OrderDetailPage } from "./ui/OrderDetailPage";
 export { SeguimientoPage } from "./ui/SeguimientoPage";
 export { ConfirmacionPedido } from "./ui/blocks/ConfirmacionPedido";
