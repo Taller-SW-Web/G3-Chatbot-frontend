@@ -56,12 +56,12 @@ test("el campo de mensaje permanece dentro de la pantalla principal", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
 
-  const marco = await page.locator(".wf-phone").boundingBox();
+  const shell = await page.locator(".app-shell").boundingBox();
   const campo = await page.getByLabel("Mensaje").boundingBox();
-  expect(marco).not.toBeNull();
+  expect(shell).not.toBeNull();
   expect(campo).not.toBeNull();
-  expect(campo!.y).toBeGreaterThanOrEqual(marco!.y);
-  expect(campo!.y + campo!.height).toBeLessThanOrEqual(marco!.y + marco!.height);
+  expect(campo!.y).toBeGreaterThanOrEqual(shell!.y);
+  expect(campo!.y + campo!.height).toBeLessThanOrEqual(shell!.y + shell!.height);
 
   await page.getByText("PRODUCTOS EN OFERTA").evaluate((heading) => {
     heading.closest(".overflow-y-auto")?.scrollTo(0, 500);

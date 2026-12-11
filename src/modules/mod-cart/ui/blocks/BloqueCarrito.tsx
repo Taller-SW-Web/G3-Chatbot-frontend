@@ -6,6 +6,7 @@ import { PriceTag } from "@/modules/mod-catalog/public";
 import { parseAmount } from "@/modules/mod-catalog/public";
 import { sanitize } from "@/shared/security/sanitize";
 import type { DatosCarritoBloque } from "@/modules/mod-cart/domain/entities/DatosCarritoBloque";
+import { desglosePrecioLinea } from "@/modules/mod-cart/domain/utils/precioLinea";
 
 /** CARRITO resumido + Ver carrito/Pagar. SPEC-11.
  * Pinta solo el bloque del servidor: precios y stock vienen del backend,
@@ -54,19 +55,33 @@ export function BloqueCarrito({
       <p className="font-heading text-[15px] uppercase">
         Carrito ({lineas.length})
       </p>
-      {lineas.slice(0, 3).map((l) => (
-        <div key={l.item_id} className="flex justify-between text-[13px] gap-2">
-          <span className="truncate">
-            {sanitize(l.nombre)} · {l.cantidad}
-            {!l.disponible && (
-              <span data-testid="linea-no-disponible" className="ml-1 text-error-default">
-                — {l.nota?.toLowerCase().includes("agotad") ? "Agotado" : "Ya no disponible"}
-              </span>
-            )}
-          </span>
-          <span className="font-semibold shrink-0"><PriceTag price={parseAmount(l.precio) === null ? null : l.precio * l.cantidad} /></span>
-        </div>
-      ))}
+      {lineas.slice(0, 3).map((l) => {
+        // Igual que /carrito: precio final por línea y regular tachado solo si hay oferta vigente.
+        const { precioFinal, precioRegular, ahorroPct, esOferta } = desglosePrecioLinea(l);
+        const totalLinea = precioFinal === null ? null : precioFinal * l.cantidad;
+        const regularLinea = precioRegular === null ? null : precioRegular * l.cantidad;
+        return (
+          <div key={l.item_id} className="flex justify-between text-[13px] gap-2">
+            <span className="truncate min-w-0">
+              {sanitize(l.nombre)} · {l.cantidad}
+              {!l.disponible && (
+                <span data-testid="linea-no-disponible" className="ml-1 text-error-default">
+                  — {l.nota?.toLowerCase().includes("agotad") ? "Agotado" : "Ya no disponible"}
+                </span>
+              )}
+            </span>
+            <span className="font-semibold shrink-0 text-right">
+              <PriceTag
+                price={totalLinea}
+                regularPrice={esOferta ? regularLinea : undefined}
+                offerPrice={esOferta ? totalLinea : undefined}
+                savingsPct={esOferta ? ahorroPct ?? undefined : undefined}
+                offerValidUntil={esOferta ? l.oferta_hasta ?? undefined : undefined}
+              />
+            </span>
+          </div>
+        );
+      })}
       <div className="flex justify-between gap-2 text-[13px]">
         <span className="text-text-secondary">Subtotal</span>
         <PriceTag price={parseAmount(datos.subtotal)} />

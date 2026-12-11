@@ -1,4 +1,5 @@
 import { parseAmount, parseIsoDate, type OfferPrice } from "@/modules/mod-catalog/domain/entities/PromocionesUI";
+import { sortTallas } from "@/modules/mod-catalog/domain/utils/sortTallas";
 /** Catálogo con datos de las herramientas (SPEC-06 Req. 1, SPEC-09 Req. 1, 3).
  *
  * Formas que emite el backend (`CARRUSEL_PRODUCTOS`, `DETALLE_PRODUCTO`):
@@ -85,6 +86,12 @@ export type BackendProductDetail = {
   recommendation_reason?: string | null;
   price_text?: string;
   short_description?: string | null;
+  /** Descripción completa del detalle (SPEC-09); las tarjetas siguen usando `short_description`. */
+  description?: string | null;
+  /** Galería del detalle; se ignoran las URLs que no sean http/https. */
+  images?: unknown;
+  /** Características del detalle (`[{nombre, valor}]`). */
+  characteristics?: unknown;
   has_variants?: boolean;
   single_sku?: string | null;
   availability?: string;
@@ -93,6 +100,7 @@ export type BackendProductDetail = {
 };
 
 export type ProductVariant = { sku: string; talla?: string | null; color?: string | null };
+export type ProductCharacteristic = { nombre: string; valor: string };
 export type MissingProductData = "price" | "availability";
 
 /** Tarjeta que pintan `ProductCard` y `CarruselProductos`. */
@@ -187,6 +195,32 @@ function productVariants(value: unknown): ProductVariant[] {
   return value.map((v) => ({ sku: v.sku.trim(), talla: toText(v.talla), color: toText(v.color) }));
 }
 
+/** Galería del detalle: solo URLs http/https, sin duplicados y en el orden del backend. */
+function galleryImages(value: unknown, fallback: unknown): string[] {
+  const candidates = Array.isArray(value) ? value : [];
+  const urls = candidates
+    .map(safeImageUrl)
+    .filter((url): url is string => url != null);
+  if (urls.length === 0) {
+    const image = safeImageUrl(fallback);
+    if (image) urls.push(image);
+  }
+  return [...new Set(urls)];
+}
+
+/** Características del detalle: descarta filas sin nombre o sin valor. */
+function productCharacteristics(value: unknown): ProductCharacteristic[] {
+  if (!Array.isArray(value)) return [];
+  const rows: ProductCharacteristic[] = [];
+  for (const row of value) {
+    if (row == null || typeof row !== "object" || Array.isArray(row)) continue;
+    const nombre = toText((row as Record<string, unknown>).nombre);
+    const valor = toText((row as Record<string, unknown>).valor);
+    if (nombre && valor) rows.push({ nombre, valor });
+  }
+  return rows;
+}
+
 function missingProductData(item: BackendCarouselItem): MissingProductData[] {
   return Array.isArray(item.missing_data)
     ? item.missing_data.filter((v): v is MissingProductData => v === "price" || v === "availability")
@@ -266,6 +300,11 @@ export type CatalogDetail = OfferPrice & {
   name: string;
   brand?: string | null;
   shortDescription?: string;
+  /** Descripción completa; cae a `shortDescription` si el backend no la envía. */
+  description?: string;
+  /** Galería válida (http/https); vacía si el backend no la envía. */
+  images: string[];
+  characteristics: ProductCharacteristic[];
   image?: string | null;
   price: number | null;
   priceText?: string;
@@ -284,7 +323,9 @@ export function mapProductDetail(data: BackendProductDetail): CatalogDetail {
   const missingData = missingProductData(data);
   const name = toText(data.name) ?? toText(data.product_id) ?? "Producto";
   const variants = data.has_variants === false ? [] : productVariants(data.variants);
-  const tallas = [...new Set(variants.map((v) => v.talla).filter(Boolean))] as string[];
+  const tallas = sortTallas([
+    ...new Set(variants.map((v) => v.talla).filter((t): t is string => Boolean(t))),
+  ]);
   const colores = [...new Set(variants.map((v) => v.color).filter(Boolean))] as string[];
   return {
     product_id: toText(data.product_id) ?? "",
@@ -293,6 +334,9 @@ export function mapProductDetail(data: BackendProductDetail): CatalogDetail {
     name,
     brand: toText(data.brand) ?? null,
     shortDescription: toText(data.short_description),
+    description: toText(data.description),
+    images: galleryImages(data.images, data.image),
+    characteristics: productCharacteristics(data.characteristics),
     image: data.image ?? undefined,
     price: missingData.includes("price") ? null : parseAmount(data.price),
     priceText: toText(data.price_text),
