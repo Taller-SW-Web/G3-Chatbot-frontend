@@ -113,7 +113,7 @@ afterEach(cleanup);
 
 describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
   it("PedidosContent abre conversación con el mensaje de pedido, devolución y reclamo", async () => {
-    renderWithQuery(<PedidosContent />);
+    const { unmount } = renderWithQuery(<PedidosContent />);
 
     fireEvent.click(
       await screen.findByRole("button", { name: /Preguntar en el chat.*PED-2026-00891/i })
@@ -123,7 +123,10 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
       "Tengo una consulta sobre mi pedido PED-2026-00891"
     );
 
-    fireEvent.click(screen.getByText("Reembolso/Cambio"));
+    // Real navigation unmounts the page; remount to simulate coming back to it.
+    unmount();
+    renderWithQuery(<PedidosContent />);
+    fireEvent.click(await screen.findByText("Reembolso/Cambio"));
     fireEvent.click(
       await screen.findByRole("button", { name: /Preguntar en el chat.*DEV-2026-0042/i })
     );
@@ -133,7 +136,9 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
       )
     );
 
-    fireEvent.click(screen.getByText("Reclamos"));
+    cleanup();
+    renderWithQuery(<PedidosContent />);
+    fireEvent.click(await screen.findByText("Reclamos"));
     fireEvent.click(
       await screen.findByRole("button", { name: /Preguntar en el chat.*REC-2026-0118/i })
     );
@@ -151,7 +156,9 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: /Preguntar en el chat.*PED-2026-00891/i })
     );
-    expect((await screen.findByRole("alert")).textContent).toMatch(/No pudimos abrir el chat/i);
+    const alerta = await screen.findByRole("alert");
+    expect(alerta.textContent).toMatch(/No pudimos abrir el chat/i);
+    expect(document.activeElement).toBe(alerta);
     expect(h.push).not.toHaveBeenCalled();
   });
 
@@ -172,6 +179,8 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: /Preguntar en el chat.*PED-2026-00891/i })
     );
-    expect((await screen.findByRole("alert")).textContent).toMatch(/No pudimos abrir el chat/i);
+    const alertaSeguimiento = await screen.findByRole("alert");
+    expect(alertaSeguimiento.textContent).toMatch(/No pudimos abrir el chat/i);
+    expect(document.activeElement).toBe(alertaSeguimiento);
   });
 });

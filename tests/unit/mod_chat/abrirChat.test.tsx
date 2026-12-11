@@ -149,8 +149,14 @@ describe("useAbrirChat", () => {
     expect(useChatStore.getState().primerMensaje).toBe("Tengo una consulta sobre mi pedido PED-1");
     expect(useChatStore.getState().primeraAccion).toBeNull();
     expect(h.push).toHaveBeenCalledWith("/chat/conv-1");
-    expect(result.current.abriendo).toBe(false);
+    // Stays busy after success: navigation is in flight and a second click must not create another conversation.
+    expect(result.current.abriendo).toBe(true);
     expect(result.current.error).toBeNull();
+
+    await act(async () => {
+      expect(await result.current.abrirConMensaje("Otro clic")).toBeNull();
+    });
+    expect(h.crearConversacion).toHaveBeenCalledTimes(1);
   });
 
   it("abrirConAccion crea conversación, deja primeraAccion y navega", async () => {
@@ -196,7 +202,7 @@ describe("useAbrirChat", () => {
       expect(await segunda).toBeNull();
     });
 
-    expect(result.current.abriendo).toBe(false);
+    expect(result.current.abriendo).toBe(true);
     expect(h.push).toHaveBeenCalledTimes(1);
   });
 

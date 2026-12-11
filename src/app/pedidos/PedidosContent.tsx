@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { OrderHistoryPage } from "@/modules/mod-orders/public";
 import { HistorialDevoluciones, HistorialReclamos } from "@/modules/mod-postventa/public";
 import { useAbrirChat } from "@/modules/mod-chat/public";
@@ -13,6 +14,11 @@ type Tab = "proceso" | "entregados" | "reembolso" | "reclamos";
  */
 export function PedidosContent({ initialTab }: { initialTab?: Tab }) {
   const { abrirConMensaje, abriendo, error } = useAbrirChat();
+  const alertaRef = useRef<HTMLDivElement>(null);
+  // The alert sits at the top of the page; bring it into view after a failure on a lower card.
+  useEffect(() => {
+    if (error) alertaRef.current?.focus();
+  }, [error]);
   const preguntarEnChat = (mensaje: string) => {
     void abrirConMensaje(mensaje);
   };
@@ -21,8 +27,10 @@ export function PedidosContent({ initialTab }: { initialTab?: Tab }) {
     <>
       {error && (
         <div
+          ref={alertaRef}
+          tabIndex={-1}
           role="alert"
-          className="mx-4 mt-3 rounded-md bg-error-background border border-error-default p-3 text-[13px] text-error-strong"
+          className="mx-4 mt-3 rounded-md bg-error-background border border-error-default p-3 text-[13px] text-error-strong focus:outline-none"
         >
           {error}
         </div>

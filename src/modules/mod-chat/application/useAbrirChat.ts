@@ -26,17 +26,18 @@ export function useAbrirChat() {
       setAbriendo(true);
       setError(null);
       try {
+        // On success `abriendo` stays true: the page unmounts on navigation, so a second
+        // click cannot create a second conversation before the route changes.
         return await abrirChatUseCase(container.chat, inicio, {
           setPrimerMensaje,
           setPrimeraAccion,
           navegar: (ruta) => router.push(ruta),
         });
       } catch {
-        setError("No pudimos abrir el chat en este momento. Intenta de nuevo.");
-        return null;
-      } finally {
         enCursoRef.current = false;
         setAbriendo(false);
+        setError("No pudimos abrir el chat en este momento. Intenta de nuevo.");
+        return null;
       }
     },
     [router, setPrimerMensaje, setPrimeraAccion]
