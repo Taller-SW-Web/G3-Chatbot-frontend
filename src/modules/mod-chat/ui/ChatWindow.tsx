@@ -23,9 +23,11 @@ export function ChatWindow({
   onReintentar,
   onQuickAction,
   actionsBusy = false,
+  actionFailed = false,
   pendingActionId,
 }: {
   actionsBusy?: boolean;
+  actionFailed?: boolean;
   pendingActionId?: string | null;
   items: ItemChat[];
   typing: boolean;
@@ -73,6 +75,7 @@ export function ChatWindow({
                 motivoDegradado={m.motivoDegradado}
                 onQuickAction={onQuickAction}
                 actionsBusy={actionsBusy}
+                actionFailed={actionFailed}
               />
               {!m.streaming && <BotFeedback text={m.texto} mensajeId={m.clave} />}
             </div>

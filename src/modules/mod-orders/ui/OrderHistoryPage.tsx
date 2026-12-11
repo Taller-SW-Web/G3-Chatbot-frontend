@@ -44,12 +44,15 @@ export function OrderHistoryPage({
   initialTab = "proceso",
   slots,
   onPreguntarEnChat,
+  onConsultarAsistente,
   chatOcupado = false,
 }: {
   initialTab?: Tab;
   slots?: OrderHistorySlots;
   /** Abre una conversación nueva sobre el pedido (SPEC-05 Req. 13, RN-CNV-31). */
   onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva ejecutando la acción directa del estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
   chatOcupado?: boolean;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -146,8 +149,11 @@ export function OrderHistoryPage({
               </div>
               <button
                 type="button"
-                onClick={() => router.push("/")}
-                className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+                disabled={chatOcupado}
+                onClick={() =>
+                  onConsultarAsistente ? onConsultarAsistente("MIS_PEDIDOS") : router.push("/")
+                }
+                className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 CONSULTAR CON EL ASISTENTE
               </button>
