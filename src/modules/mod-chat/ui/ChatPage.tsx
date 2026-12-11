@@ -69,6 +69,8 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const accionOcupada = pendingActionId !== null;
   const [eligeCategoria, setEligeCategoria] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  /** True only when the last action itself failed (not when only the history reload failed). */
+  const [accionFallida, setAccionFallida] = useState(false);
   const [avisoAdjuntos, setAvisoAdjuntos] = useState(false);
   const [origenAdjuntos, setOrigenAdjuntos] = useState(false);
   const archivoAdjuntoRef = useRef<HTMLInputElement>(null);
@@ -251,6 +253,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       accionOcupadaRef.current = true;
       setPendingActionId(accion.id);
       setErrorAccion(null);
+      setAccionFallida(false);
       try {
         await ejecutarAccionChatUseCase(container.chat, {
           conversacionId: conversationId,
@@ -268,6 +271,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         }
       } catch {
         setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
+        setAccionFallida(true);
       } finally {
         accionOcupadaRef.current = false;
         setPendingActionId(null);
@@ -356,6 +360,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
             typing={mostrarEscribiendo(estado, borrador)}
             pendingActionId={pendingActionId}
             actionsBusy={bloqueado}
+            actionFailed={accionFallida}
             aviso={aviso}
             onReintentar={() => void reintentar()}
             onQuickAction={bloqueado ? undefined : ejecutarAccionRapida}
