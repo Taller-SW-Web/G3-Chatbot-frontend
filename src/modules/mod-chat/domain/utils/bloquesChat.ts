@@ -111,7 +111,13 @@ export function faltantesDeSelector(bloque: BloqueSelectorVariante): {
       if (typeof valor === "string" && valor.trim() !== "") seleccion[atributo] = valor.trim();
     }
   }
-  return { productId: datos.product_id, name: typeof datos.name === "string" ? datos.name : null, image: typeof datos.image === "string" ? datos.image : null, faltantes, seleccion };
+  return {
+    productId: datos.product_id,
+    name: typeof datos.name === "string" ? datos.name : null,
+    image: typeof datos.image === "string" ? datos.image : null,
+    faltantes,
+    seleccion,
+  };
 }
 
 export function esFormularioRegistro(bloque: BloqueFormulario): boolean {

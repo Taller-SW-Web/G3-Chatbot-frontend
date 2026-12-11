@@ -169,7 +169,7 @@ describe("chat blocks with the backend contract", () => {
     const selector = { id: "s-new", tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", name: "Producto", image: "https://cdn.example.com/item.jpg", faltantes: ["color"], seleccion: { talla: "42" } } } as Bloque;
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const onAction = vi.fn();
-    const view = (busy: boolean) => <QueryClientProvider client={client}><MessageBubble rol="bot" texto="" bloques={[selector]} onQuickAction={onAction} actionsBusy={busy} /></QueryClientProvider>;
+    const view = (busy: boolean, failed = false) => <QueryClientProvider client={client}><MessageBubble rol="bot" texto="" bloques={[selector]} onQuickAction={onAction} actionsBusy={busy} actionFailed={failed} /></QueryClientProvider>;
     const { rerender } = render(view(false));
     expect(await screen.findByRole("img", { name: "Producto" })).toBeTruthy();
     expect(screen.getByText("Producto")).toBeTruthy();
@@ -178,7 +178,23 @@ describe("chat blocks with the backend contract", () => {
     rerender(view(true));
     expect(screen.getByText("Añadiendo…")).toBeTruthy();
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
+    // Success: the selector stays locked so the product cannot be added twice.
     rerender(view(false));
+    expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "negro" }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-enables a submitted selector only when the action failed", async () => {
+    h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+    const selector = { id: "s-fail", tipo: "SELECTOR_VARIANTE", datos: { product_id: "prod-001", name: "Producto", faltantes: ["color"], seleccion: { talla: "42" } } } as Bloque;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onAction = vi.fn();
+    const view = (busy: boolean, failed = false) => <QueryClientProvider client={client}><MessageBubble rol="bot" texto="" bloques={[selector]} onQuickAction={onAction} actionsBusy={busy} actionFailed={failed} /></QueryClientProvider>;
+    const { rerender } = render(view(false));
+    fireEvent.click(await screen.findByRole("button", { name: "negro" }));
+    rerender(view(true));
+    rerender(view(false, true));
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "negro" }));
     expect(onAction).toHaveBeenCalledTimes(2);
