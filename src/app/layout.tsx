@@ -40,7 +40,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="es" className={`h-full ${inter.variable} ${oswald.variable}`}>
-      <body className="min-h-full flex flex-col items-center justify-start py-4 px-3 font-sans">
+      <body className="font-sans">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>
