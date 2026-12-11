@@ -50,10 +50,10 @@ bloque `DETALLE_PRODUCTO` (sin endpoint nuevo):
 (cambio de contrato del módulo); hoy solo los produce `mapProductDetail`, así que no
 hay consumidores externos que se rompan. En el bloque del chat, `DetalleProducto`
 pinta galería (`role="group"` con nombre accesible), descripción completa,
-características y un **resumen** de tallas/colores; el selector interactivo y la
-cantidad viven en `ProductDetailModal` y no forman parte de este alcance. Hasta que
-el backend #344 envíe `description`, `images` y `characteristics`, la UI cae a
-`image` + `short_description`.
+características y un **resumen** de tallas/colores; el selector interactivo vive en
+`ProductDetailModal`, y el selector/cantidad dentro del bloque de texto quedan fuera
+de este alcance (#239). Hasta que el backend #344 envíe `description`, `images` y
+`characteristics`, la UI cae a `image` + `short_description`.
 
 `ModalShell` guarda el elemento con foco al abrir y lo restaura al cerrar
 (WCAG 2.4.3); el foco inicial va al diálogo y Escape cierra.
