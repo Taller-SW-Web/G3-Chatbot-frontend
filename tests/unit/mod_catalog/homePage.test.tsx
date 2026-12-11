@@ -378,4 +378,14 @@ describe("HomePage (catálogo + slots)", () => {
     const link = await screen.findByRole("link", { name: "Política de privacidad" });
     expect(link.getAttribute("href")).toBe("/privacidad");
   });
+
+  it("enlaza los términos y condiciones desde Home sin sesión (frontend#241)", async () => {
+    montar();
+    const terminos = await screen.findByRole("link", { name: "Términos y condiciones" });
+    expect(terminos.getAttribute("href")).toBe("/terminos");
+    // Va en el mismo aviso que la política de privacidad, alcanzable con Tab.
+    const privacidad = screen.getByRole("link", { name: "Política de privacidad" });
+    expect(terminos.parentElement).toBe(privacidad.parentElement);
+    expect(terminos.tabIndex).toBe(0);
+  });
 });

@@ -294,6 +294,10 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
           <Link href="/privacidad" className="underline hover:text-text-primary transition-colors">
             Política de privacidad
           </Link>
+          {" · "}
+          <Link href="/terminos" className="underline hover:text-text-primary transition-colors">
+            Términos y condiciones
+          </Link>
         </p>
 
         <div className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-2">
