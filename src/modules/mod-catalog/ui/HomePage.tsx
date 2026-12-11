@@ -372,11 +372,20 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
           disabled={catalogo.isFetching || catalogo.isPending}
         />
 
-        <div className="flex min-h-[420px] flex-col gap-3">
+        {/* Altura estable solo al cargar o sin ofertas: el skeleton mide 464 px,
+            así que el estado vacío reserva lo mismo y no hay CLS. Con productos
+            no se reserva altura y desaparece el hueco de H-01. */}
+        <div
+          className={`flex flex-col gap-3 ${
+            catalogo.isPending || (!catalogo.isError && productos.length === 0)
+              ? "min-h-[464px]"
+              : ""
+          }`}
+        >
         {catalogo.isPending && (
           <div
             role="status"
-            className="grid min-h-[420px] grid-cols-2 gap-3 screen-enter"
+            className="grid min-h-[464px] grid-cols-2 gap-3 screen-enter"
           >
             <p className="sr-only">Cargando productos…</p>
             {[1, 2, 3, 4].map((n) => (
