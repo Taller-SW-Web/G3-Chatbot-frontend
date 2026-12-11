@@ -361,6 +361,11 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
             )}
           </div>
         )}
+        {!promociones.isPending && !promocion && (
+          // Sin promociones no se muestra banner, pero se reserva su altura:
+          // retirar el skeleton movía la grilla de ofertas y rompía el CLS.
+          <div aria-hidden data-testid="banner-reservado" className="min-h-[260px] w-full" />
+        )}
 
         <div className="flex items-end justify-between">
           <h2 className="font-heading text-[24px] leading-[32px]">PRODUCTOS EN OFERTA</h2>
