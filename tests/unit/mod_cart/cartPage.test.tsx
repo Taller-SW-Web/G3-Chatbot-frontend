@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { CartPage } from "@/modules/mod-cart/ui/CartPage";
@@ -139,6 +139,7 @@ describe("CartPage: mutaciones del carrito anónimo (SPEC-11)", () => {
   it("sin prop, quitar y deshacer usan la misma conversación", async () => {
     renderCart();
     fireEvent.click(screen.getByRole("button", { name: /Quitar Zapatilla/i }));
+    expect(await screen.findByText("Producto eliminado.")).toBeDefined();
     await waitFor(() =>
       expect(h.quitar).toHaveBeenCalledWith(expect.anything(), {
         itemId: "l1",
@@ -153,6 +154,54 @@ describe("CartPage: mutaciones del carrito anónimo (SPEC-11)", () => {
         conversacionId: h.CONV_STORE,
       })
     );
+  });
+
+  it("al llegar a 10 el '+' se ve inactivo y anuncia el tope sin mutar", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [{ ...h.CARRITO.lineas[0], cantidad: 10 }],
+      subtotal: 1000,
+      total: 1000,
+    };
+    renderCart();
+
+    const btn = screen.getByRole("button", { name: /Aumentar cantidad de Zapatilla/i });
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
+    expect(btn.getAttribute("aria-describedby")).toBe("ayuda-maximo-unidades");
+    expect(btn.className).toContain("cursor-not-allowed");
+    expect(btn.className).toContain("border-text-disabled");
+    expect(btn.className).toContain("text-text-secondary");
+    expect(btn.className).not.toContain("disabled:opacity-60");
+
+    const aviso = screen.getByTestId("aviso-tope");
+    expect(aviso.getAttribute("role")).toBe("status");
+    expect(aviso.getAttribute("aria-live")).toBe("polite");
+    expect(aviso.textContent).toBe("El máximo por producto es 10 unidades.");
+
+    fireEvent.click(btn);
+
+    expect(aviso.textContent).toBe("Máximo 10 unidades por producto.");
+    expect(h.actualizar).not.toHaveBeenCalled();
+  });
+
+  it("no muestra textos visibles con 'línea' en el carrito", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [
+        { ...h.CARRITO.lineas[0] },
+        {
+          ...h.CARRITO.lineas[0],
+          item_id: "l2",
+          sku: "SKU-2",
+          nombre: "Medias",
+          disponible: false,
+          nota: "Agotado",
+        },
+      ],
+    };
+    renderCart();
+
+    expect(screen.getByTestId("cart-page").textContent).not.toMatch(/línea/i);
   });
 
   it("con prop, la prop tiene prioridad sobre la conversación del store", async () => {
@@ -360,6 +409,126 @@ describe("CartPage: cupón (SPEC-13)", () => {
   });
 });
 
+describe("CartPage: precio final y regular por línea (#258)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.cartData = undefined;
+    h.CARRITO.descuentos = [];
+    h.CARRITO.total = 100;
+    useChatStore.setState({ cliente: null, ultimaConversacionId: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+    h.cartData = undefined;
+  });
+
+  function linea(extra: Record<string, unknown> = {}) {
+    return { ...h.CARRITO.lineas[0], ...extra };
+  }
+
+  it("muestra el precio final, el regular tachado y el ahorro en una oferta", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 80, precio_regular: 100, precio_final: 80, ahorro_pct: 20 })],
+      subtotal: 80,
+      total: 80,
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    const regular = fila.querySelector("s");
+    expect(regular?.textContent).toBe("S/ 100.00");
+    expect(within(fila).getByText("Precio regular")).toBeTruthy();
+    expect(within(fila).getByText("S/ 80.00")).toBeTruthy();
+    expect(within(fila).getByText("20% de ahorro")).toBeTruthy();
+    expect(within(fila).getByText("S/ 100.00").tagName).toBe("S");
+  });
+
+  it("sin oferta no tacha el precio ni muestra el badge de ahorro", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 100, precio_regular: 100, precio_final: 100, ahorro_pct: 0 })],
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
+  });
+
+  it("con un payload antiguo sin campos nuevos cae a precio", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 100, precio_regular: undefined, precio_final: undefined })],
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
+  });
+
+  it("con la oferta vencida no tacha el precio ni anuncia ahorro", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [
+        linea({
+          precio: 80,
+          precio_regular: 100,
+          precio_final: 80,
+          ahorro_pct: 20,
+          oferta_hasta: "2020-01-01T00:00:00Z",
+        }),
+      ],
+      subtotal: 100,
+      total: 100,
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).queryByText(/^Hasta el/)).toBeNull();
+    expect(within(fila).getByText("S/ 80.00")).toBeTruthy();
+  });
+
+  it("sin ahorro_pct mantiene el regular tachado y omite el badge", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 80, precio_regular: 100, precio_final: 80, ahorro_pct: undefined })],
+      subtotal: 80,
+      total: 80,
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")?.textContent).toBe("S/ 100.00");
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).getByText("S/ 80.00")).toBeTruthy();
+  });
+
+  it("con precio_final inválido cae al precio de la línea", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 100, precio_regular: null, precio_final: "n/a" })],
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
+  });
+});
+
 describe("CartPage: ir a pagar sin celular verificado", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -487,7 +656,7 @@ describe("CartPage: ir a pagar sin celular verificado", () => {
     const btn = screen.getByTestId("btn-ir-a-pagar") as HTMLButtonElement;
     expect(btn.disabled).toBe(false);
     expect(screen.getByText("Ya no disponible")).toBeDefined();
-    expect(screen.getByText("Las líneas no disponibles quedan excluidas del pago.")).toBeDefined();
+    expect(screen.getByText("Los productos no disponibles quedan excluidos del pago.")).toBeDefined();
 
     fireEvent.click(btn);
     expect(h.push).toHaveBeenCalledWith("/checkout");

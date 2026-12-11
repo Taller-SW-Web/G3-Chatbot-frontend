@@ -51,6 +51,8 @@ const detalle: CatalogDetail = {
   brand: "Inka",
   price: 299,
   image: null,
+  images: [],
+  characteristics: [],
   hasVariants: true,
   availability: "DISPONIBLE",
   variants: [{ sku: "SKU-42-NEGRO", talla: "42", color: "negro" }],

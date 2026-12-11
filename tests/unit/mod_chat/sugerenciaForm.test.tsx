@@ -158,6 +158,57 @@ describe("SugerenciaForm (SPEC-24 Req. 4)", () => {
     expect(screen.queryByText("¡GRACIAS POR TU SUGERENCIA!")).toBeNull();
   });
 
+  it("cubre todo el viewport con el fondo de la confirmación (frontend#257)", async () => {
+    const { container } = montar();
+    completar();
+    fireEvent.click(screen.getByRole("button", { name: "ENVIAR" }));
+
+    const dialogo = await screen.findByRole("dialog", { name: "¡GRACIAS POR TU SUGERENCIA!" });
+    const capa = screen.getByTestId("sugerencia-confirmacion-capa");
+    // El mismo efecto que enfoca "ENTENDIDO" deja inerte el resto de la página.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
+    // La capa vive en <body>, fuera del bloque del formulario, y es fija a pantalla completa.
+    expect(capa.parentElement).toBe(document.body);
+    expect(container.contains(capa)).toBe(false);
+    expect(capa.className).toContain("fixed");
+    expect(capa.className).toContain("inset-0");
+    expect(capa.contains(dialogo)).toBe(true);
+    // El formulario queda inerte mientras el modal está abierto.
+    expect(container.inert).toBe(true);
+  });
+
+  it("cierra la confirmación con Escape sin descartar lo escrito", async () => {
+    const { container } = montar();
+    completar();
+    fireEvent.click(screen.getByRole("button", { name: "ENVIAR" }));
+    await screen.findByRole("dialog");
+    // El foco entra al diálogo en el mismo efecto que registra el listener de Escape.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByTestId("sugerencia-confirmacion-capa")).toBeNull();
+    expect(container.inert).toBe(false);
+    expect(onEnviado).not.toHaveBeenCalled();
+  });
+
+  it("devuelve el foco al botón Enviar al cerrar la confirmación (frontend#257)", async () => {
+    montar();
+    completar();
+    const enviar = screen.getByRole("button", { name: "ENVIAR" });
+    enviar.focus();
+    fireEvent.click(enviar);
+    // Mientras envía el botón se deshabilita y el navegador mueve el foco a <body>.
+    enviar.blur();
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    await waitFor(() => expect(document.activeElement).toBe(enviar));
+  });
+
   it("cancela sin enviar", () => {
     montar();
     fireEvent.click(screen.getByRole("button", { name: "CANCELAR" }));
