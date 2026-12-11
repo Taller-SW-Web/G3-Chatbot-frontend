@@ -1,9 +1,28 @@
 import { CheckIcon, TruckIcon } from "@/shared/ui/icons";
 import type {
   HitoPedido,
+  ItemPedidoBloque,
   PedidoBloqueDetalle,
   SeguimientoBloque,
 } from "@/modules/mod-orders/ui/blocks/tipos";
+
+function etiquetaVariante(item: ItemPedidoBloque, mostrarSkuFallback: boolean): string | null {
+  const talla = item.talla?.trim();
+  const color = item.color?.trim();
+  if (talla || color) {
+    const partes = [
+      talla ? (/^talla\b/i.test(talla) ? talla : `Talla ${talla}`) : null,
+      color || null,
+    ].filter(Boolean);
+    return partes.join(" · ");
+  }
+  const variante = item.variante?.trim();
+  if (variante) return variante;
+  if (mostrarSkuFallback && item.descripcion && item.sku?.trim()) {
+    return item.sku.trim();
+  }
+  return null;
+}
 
 function LineaPedido({
   pedido,
@@ -11,29 +30,43 @@ function LineaPedido({
   pedido: PedidoBloqueDetalle;
 }) {
   const envio = pedido.envio;
+  const items = pedido.items ?? [];
+  const conteoDescripcion = new Map<string, number>();
+  for (const item of items) {
+    const desc = item.descripcion?.trim();
+    if (desc) conteoDescripcion.set(desc, (conteoDescripcion.get(desc) ?? 0) + 1);
+  }
   return (
     <div className="flex flex-col gap-1 border-b border-border-default pb-3">
-      <div className="flex justify-between items-center gap-2">
-        <p className="font-heading text-[15px] uppercase">Pedido {pedido.pedidoId}</p>
-        <span className="text-[12px] text-text-secondary">{pedido.estadoEtiqueta}</span>
-      </div>
+      <p className="font-heading text-[15px] uppercase">Pedido {pedido.pedidoId}</p>
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Fecha</span><span>{pedido.fecha}</span></div>
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Total</span><span className="font-bold">{pedido.total}</span></div>
       {envio && (
         <p className="text-[13px] text-text-secondary">
-          Entrega: {[envio.direccion, envio.distrito].filter(Boolean).join(" · ") || "por confirmar"}
+          <strong className="font-semibold text-text-primary">Entrega:</strong>{" "}
+          {[envio.direccion, envio.distrito].filter(Boolean).join(" · ") || "por confirmar"}
         </p>
       )}
-      {pedido.items && pedido.items.length > 0 && (
+      {items.length > 0 && (
         <ul className="text-[13px] text-text-secondary flex flex-col gap-0.5">
-          {pedido.items.map((item, i) => (
-            <li key={`${item.sku ?? item.productoId ?? "item"}-${i}`}>
-              {item.cantidad ?? 1} × {item.descripcion ?? item.sku ?? "Producto"}
-            </li>
-          ))}
+          {items.map((item, i) => {
+            const desc = item.descripcion?.trim();
+            const duplicado = Boolean(desc && (conteoDescripcion.get(desc) ?? 0) > 1);
+            const detalle = etiquetaVariante(item, duplicado);
+            return (
+              <li key={`${item.sku ?? item.productoId ?? "item"}-${i}`}>
+                {item.cantidad ?? 1} × {item.descripcion ?? item.sku ?? "Producto"}
+                {detalle ? ` (${detalle})` : ""}
+              </li>
+            );
+          })}
         </ul>
       )}
-      {pedido.canal && <p className="text-[12px] text-text-secondary">Canal: {pedido.canal}</p>}
+      {pedido.canal && (
+        <p className="text-[12px] text-text-secondary">
+          <strong className="font-semibold text-text-primary">Canal:</strong> {pedido.canal}
+        </p>
+      )}
     </div>
   );
 }
