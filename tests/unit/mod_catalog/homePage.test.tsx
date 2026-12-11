@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { HomePage, type HomeAgregarResultado } from "@/modules/mod-catalog/ui/HomePage";
 import { useChatStore } from "@/shared/auth/chatStore";
 import type { CatalogCardItem, CatalogDetail } from "@/modules/mod-catalog/domain/entities/CatalogoUI";
@@ -83,6 +83,7 @@ async function agregarDesdeModal() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.sessionStorage.clear();
   h.promociones.mockResolvedValue(PROMOS);
   useChatStore.setState({
     cliente: null,
@@ -389,5 +390,93 @@ describe("HomePage (catálogo + slots)", () => {
     montar();
     const link = await screen.findByRole("link", { name: "Política de privacidad" });
     expect(link.getAttribute("href")).toBe("/privacidad");
+  });
+
+  it("muestra Agregando… y aria-busy en la tarjeta mientras agrega (#238)", async () => {
+    useChatStore.setState({ cliente: { id: "u1", correo: "ana@ejemplo.pe" } as never });
+    h.buscar.mockResolvedValue({ items: [mapCarouselItem(messiClub, 1)], total: 1 });
+    let resolver!: (resultado: HomeAgregarResultado) => void;
+    h.agregar.mockReturnValue(new Promise((r) => { resolver = r; }));
+    montar();
+
+    const boton = await screen.findByRole("button", { name: "Agregar adidas Messi Club" });
+    fireEvent.click(boton);
+
+    const ocupado = await screen.findByRole("button", { name: "Agregando adidas Messi Club" });
+    expect(ocupado.getAttribute("aria-busy")).toBe("true");
+    expect((ocupado as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("card-agregando").textContent).toBe("Agregando…");
+
+    await act(async () => {
+      resolver({ ok: true, mensaje: "adidas Messi Club se agregó a tu carrito." });
+    });
+    expect(await screen.findByTestId("home-agregado")).toBeDefined();
+  });
+
+  it("muestra Agregando… y aria-busy en el modal mientras agrega (#238)", async () => {
+    useChatStore.setState({ cliente: { id: "u1", correo: "ana@ejemplo.pe" } as never });
+    let resolver!: (resultado: HomeAgregarResultado) => void;
+    h.agregar.mockReturnValue(new Promise((r) => { resolver = r; }));
+    montar();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir talla y color de Zapatilla Volta" }));
+    await agregarDesdeModal();
+
+    const ocupado = await within(screen.getByRole("dialog")).findByRole("button", { name: /AGREGANDO/i });
+    expect(ocupado.getAttribute("aria-busy")).toBe("true");
+    expect((ocupado as HTMLButtonElement).disabled).toBe(true);
+
+    await act(async () => {
+      resolver({ ok: true, mensaje: "Zapatilla Volta se agregó a tu carrito." });
+    });
+  });
+
+  it("retira el toast solo cuando pasan ~4 s (#238)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      montar();
+      fireEvent.click(await screen.findByRole("button", { name: "Elegir talla y color de Zapatilla Volta" }));
+      await agregarDesdeModal();
+      expect(await screen.findByTestId("home-agregado")).toBeDefined();
+
+      act(() => { vi.advanceTimersByTime(1000); });
+      expect(screen.queryByTestId("home-agregado")).not.toBeNull();
+
+      act(() => { vi.advanceTimersByTime(3000); });
+      expect(screen.queryByTestId("home-agregado")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("incluye talla y color en el toast cuando vienen del detalle (#238)", async () => {
+    h.agregar.mockResolvedValue({
+      ok: true,
+      mensaje: "Zapatilla Volta (talla 42, color negro) se agregó a tu carrito.",
+    });
+    useChatStore.setState({ cliente: { id: "u1", correo: "ana@ejemplo.pe" } as never });
+    montar();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir talla y color de Zapatilla Volta" }));
+    await agregarDesdeModal();
+
+    const toast = await screen.findByTestId("home-agregado");
+    expect(toast.textContent).toContain("talla 42");
+    expect(toast.textContent).toContain("color negro");
+  });
+
+  it("muestra el aviso de error en una posición fija visible (#238)", async () => {
+    h.agregar.mockResolvedValue({ ok: false, mensaje: "No hay stock suficiente para esa cantidad." });
+    useChatStore.setState({ cliente: { id: "u1", correo: "ana@ejemplo.pe" } as never });
+    montar();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir talla y color de Zapatilla Volta" }));
+    await agregarDesdeModal();
+
+    const aviso = await screen.findByTestId("home-aviso");
+    expect(aviso.getAttribute("role")).toBe("alert");
+    expect(aviso.className).toContain("fixed");
+    expect(aviso.className).toContain("bottom-20");
+    expect(aviso.textContent).toContain("No hay stock suficiente");
   });
 });

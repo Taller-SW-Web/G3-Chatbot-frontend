@@ -15,10 +15,13 @@ export function ProductCard({
   producto,
   onDetalle,
   onAdd,
+  agregando = false,
 }: {
   producto: CatalogCardItem;
   onDetalle: (p: CatalogCardItem) => void;
   onAdd?: (p: CatalogCardItem) => void;
+  /** Agregado en curso: el botón "+" queda ocupado y la tarjeta lo anuncia. */
+  agregando?: boolean;
 }) {
   const agotado = producto.availability === "AGOTADO";
   const nombre = sanitize(producto.name);
@@ -27,6 +30,7 @@ export function ProductCard({
     <article
       data-testid="product-card"
       aria-label={nombre}
+      aria-busy={agregando}
       className="group relative rounded-md bg-white border border-border-default wf-card flex flex-col gap-2 p-2 hover:border-text-secondary hover:shadow-md hover:-translate-y-0.5 transition-all duration-200"
     >
       {/* Una sola parada de tabulación para el detalle: imagen + textos. */}
@@ -51,12 +55,24 @@ export function ProductCard({
           <PriceTag {...producto} />
         </span>
         <AvailabilityBadge state={producto.availability} className="self-start" />
+        {agregando && (
+          <span data-testid="card-agregando" aria-hidden="true" className="text-[12px] font-semibold text-text-secondary">
+            Agregando…
+          </span>
+        )}
       </button>
       <button
         data-testid="btn-agregar"
-        aria-label={producto.hasVariants ? `Elegir talla y color de ${nombre}` : `Agregar ${nombre}`}
+        aria-busy={agregando}
+        aria-label={
+          agregando
+            ? `Agregando ${nombre}`
+            : producto.hasVariants
+              ? `Elegir talla y color de ${nombre}`
+              : `Agregar ${nombre}`
+        }
         title={agotado ? "Agotado" : producto.hasVariants ? "Elegir talla y color" : "Agregar al carrito"}
-        disabled={!canAddCard(producto) || (!producto.hasVariants && !onAdd)}
+        disabled={agregando || !canAddCard(producto) || (!producto.hasVariants && !onAdd)}
         onClick={() => producto.hasVariants ? onDetalle(producto) : onAdd?.(producto)}
         className="absolute top-3 right-3 w-9 h-9 wf-btn flex items-center justify-center bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-90 transition-transform duration-150 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
       >

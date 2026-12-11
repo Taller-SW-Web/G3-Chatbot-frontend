@@ -83,6 +83,21 @@ describe("useHomeActions (composición catálogo + carrito + chat)", () => {
       conversacionId: undefined,
     });
     expect(h.crear).not.toHaveBeenCalled();
+    expect(respuesta).toEqual({
+      ok: true,
+      mensaje: "Zapatilla Volta (talla 42, color negro) se agregó a tu carrito.",
+    });
+  });
+
+  it("omite la variante en la confirmación cuando se agrega desde la tarjeta", async () => {
+    useChatStore.setState({ cliente: { id: "u1", correo: "ana@ejemplo.pe" } as never });
+    const { result } = renderAcciones();
+
+    const respuesta = await result.current.onAgregar({
+      item: producto,
+      sel: { sku: "SKU-UNICO", talla: null, color: null },
+    });
+
     expect(respuesta).toEqual({ ok: true, mensaje: "Zapatilla Volta se agregó a tu carrito." });
   });
 
