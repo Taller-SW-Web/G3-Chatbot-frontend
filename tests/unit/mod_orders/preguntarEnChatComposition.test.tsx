@@ -158,7 +158,7 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
     );
     const alerta = await screen.findByRole("alert");
     expect(alerta.textContent).toMatch(/No pudimos abrir el chat/i);
-    expect(document.activeElement).toBe(alerta);
+    await waitFor(() => expect(document.activeElement).toBe(alerta));
     expect(h.push).not.toHaveBeenCalled();
   });
 
@@ -181,7 +181,7 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
     );
     const alertaSeguimiento = await screen.findByRole("alert");
     expect(alertaSeguimiento.textContent).toMatch(/No pudimos abrir el chat/i);
-    expect(document.activeElement).toBe(alertaSeguimiento);
+    await waitFor(() => expect(document.activeElement).toBe(alertaSeguimiento));
   });
 
   it("PedidosContent abre conversación con acción directa en estados vacíos (MIS_PEDIDOS, MIS_DEVOLUCIONES, MIS_RECLAMOS) (#253)", async () => {
