@@ -287,6 +287,12 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto no-scrollbar p-4">
+        {promociones.isPending && (
+          <div
+            aria-hidden
+            className="min-h-[260px] w-full rounded-lg bg-surface-soft shimmer"
+          />
+        )}
         {promocion && (
           <div
             data-testid="banner-carrusel"
@@ -305,7 +311,7 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
               onPointerUp={onBannerPointerUp}
               onPointerCancel={() => { swipeBanner.current = null; }}
               style={{ touchAction: "pan-y" }}
-              className="relative shrink-0 overflow-hidden rounded-lg w-full text-left bg-surface-ink text-text-inverse px-4 pt-5 pb-6"
+              className="relative min-h-[260px] shrink-0 overflow-hidden rounded-lg w-full text-left bg-surface-ink text-text-inverse px-4 pt-5 pb-6"
               aria-label="Ver ofertas Inka Athletics">
               <span aria-hidden className="absolute inset-0 opacity-60" style={{
                 background: "repeating-linear-gradient(115deg, transparent 0 40px, rgba(247,103,7,.14) 40px 42px, transparent 42px 90px, rgba(195,229,4,.10) 90px 92px)",
@@ -379,7 +385,7 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
         {catalogo.isPending && (
           <div
             role="status"
-            className="grid grid-cols-2 gap-3 screen-enter"
+            className="grid min-h-[420px] grid-cols-2 gap-3 screen-enter"
           >
             <p className="sr-only">Cargando productos…</p>
             {[1, 2, 3, 4].map((n) => (
@@ -420,7 +426,7 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
           </p>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid min-h-[420px] grid-cols-2 gap-3">
           {productos.map((p) => (
             <ProductCard key={p.product_id} producto={p} agregando={agregandoId === p.product_id}
               onDetalle={(item) => setDetalleId(item.product_id)}

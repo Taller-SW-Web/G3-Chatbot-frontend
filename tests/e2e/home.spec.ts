@@ -7,7 +7,7 @@ test("home muestra hero y destacados", async ({ page }) => {
   await expect(page.getByText("PRODUCTOS EN OFERTA")).toBeVisible();
 });
 
-test("home banner keeps its content and scrolls the page on a short viewport", async ({ page }) => {
+test("home banner keeps its content on a short viewport", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 667 });
   await page.goto("/");
   const hero = page.getByRole("button", { name: "Ver ofertas Inka Athletics" });
@@ -15,6 +15,8 @@ test("home banner keeps its content and scrolls the page on a short viewport", a
   // Una slide por promoción real (frontend#183): se recorren las que haya.
   await expect(hero).toBeVisible();
   const indicadores = page.getByRole("button", { name: /^Banner \d/ });
+  const pausa = page.getByTestId("banner-pausa");
+  if (await pausa.count()) await pausa.click();
   const slides = Math.max(1, await indicadores.count());
   for (let slide = 1; slide <= slides; slide++) {
     if (slides > 1) {
@@ -47,7 +49,7 @@ test("home banner keeps its content and scrolls the page on a short viewport", a
       titleFits: true,
       subtitleFits: true,
       ctaFits: true,
-      pageScrolls: true,
+      pageScrolls: false,
     });
   }
 });

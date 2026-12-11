@@ -6,11 +6,12 @@ import { OrderHistoryPage } from "@/modules/mod-orders/ui/OrderHistoryPage";
 import { HistorialDevoluciones, HistorialReclamos } from "@/modules/mod-postventa/ui/HistorialPostventa";
 
 const push = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
 const listarPedidos = vi.hoisted(() => vi.fn());
 const listarDevoluciones = vi.hoisted(() => vi.fn());
 const listarReclamos = vi.hoisted(() => vi.fn());
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock("@/shared/di/container", () => ({
   container: {
     pedidos: { listarPedidos },
@@ -115,7 +116,9 @@ describe("OrderHistoryPage", () => {
     expect(screen.getByText("En preparación")).toBeDefined();
 
     fireEvent.click(screen.getByText("VER SEGUIMIENTO"));
-    expect(push).toHaveBeenCalledWith("/seguimiento?pedidoId=PED-2026-00001");
+    expect(push).toHaveBeenCalledWith(
+      "/seguimiento?pedidoId=PED-2026-00001&volver=%2Fpedidos%2Fproceso"
+    );
   });
 
   it("abre el detalle del pedido desde la tarjeta", async () => {
@@ -123,7 +126,46 @@ describe("OrderHistoryPage", () => {
 
     await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
     fireEvent.click(screen.getAllByText("VER DETALLE")[0]);
-    expect(push).toHaveBeenCalledWith("/pedido?pedidoId=PED-2026-00001");
+    expect(push).toHaveBeenCalledWith(
+      "/pedido?pedidoId=PED-2026-00001&volver=%2Fpedidos%2Fproceso"
+    );
+  });
+
+  it("cambia de pestaña actualizando la URL sin scroll y sin apilar historial", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+
+    const finalizados = screen.getByRole("button", { name: "Finalizados" });
+    expect(finalizados.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(finalizados);
+
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(replace).toHaveBeenCalledWith("/pedidos/entregados", { scroll: false });
+    expect(push).not.toHaveBeenCalled();
+    expect(finalizados.getAttribute("aria-pressed")).toBe("true");
+    expect(
+      screen.getByRole("button", { name: "En proceso" }).getAttribute("aria-pressed")
+    ).toBe("false");
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00002")).toBeDefined());
+  });
+
+  it("dirige a la pestaña activa al abrir el detalle y el seguimiento", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+
+    fireEvent.click(screen.getByRole("button", { name: "Finalizados" }));
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00002")).toBeDefined());
+
+    fireEvent.click(screen.getAllByText("VER DETALLE")[0]);
+    expect(push).toHaveBeenLastCalledWith(
+      "/pedido?pedidoId=PED-2026-00002&volver=%2Fpedidos%2Fentregados"
+    );
+
+    fireEvent.click(screen.getAllByText("VER SEGUIMIENTO")[0]);
+    expect(push).toHaveBeenLastCalledWith(
+      "/seguimiento?pedidoId=PED-2026-00002&volver=%2Fpedidos%2Fentregados"
+    );
   });
 
   it("en 'Finalizados' no muestra el CSAT en la lista y permite abrir reclamo o devolución", async () => {
@@ -156,6 +198,30 @@ describe("OrderHistoryPage", () => {
     renderPage(<OrderHistoryPage initialTab="reclamos" slots={slots()} />);
     await waitFor(() => expect(screen.getByText(/REC-2026-0118/)).toBeDefined());
     expect(screen.queryByText("Pedido PED-2026-00001")).toBeNull();
+  });
+
+  it("sincroniza la pestaña activa cuando la ruta entrega otra inicial", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <OrderHistoryPage initialTab="proceso" slots={slots()} />
+      </QueryClientProvider>
+    );
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    expect(
+      screen.getByRole("button", { name: "En proceso" }).getAttribute("aria-pressed")
+    ).toBe("true");
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <OrderHistoryPage initialTab="entregados" slots={slots()} />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("button", { name: "Finalizados" }).getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00002")).toBeDefined());
   });
 
   it("no consulta postventa cuando el slot no está inyectado", async () => {
