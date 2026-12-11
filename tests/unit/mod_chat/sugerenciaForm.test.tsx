@@ -181,6 +181,8 @@ describe("SugerenciaForm (SPEC-24 Req. 4)", () => {
     completar();
     fireEvent.click(screen.getByRole("button", { name: "ENVIAR" }));
     await screen.findByRole("dialog");
+    // El foco entra al diálogo en el mismo efecto que registra el listener de Escape.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
 
     fireEvent.keyDown(document, { key: "Escape" });
 
@@ -188,6 +190,22 @@ describe("SugerenciaForm (SPEC-24 Req. 4)", () => {
     expect(screen.queryByTestId("sugerencia-confirmacion-capa")).toBeNull();
     expect(container.inert).toBe(false);
     expect(onEnviado).not.toHaveBeenCalled();
+  });
+
+  it("devuelve el foco al botón Enviar al cerrar la confirmación (frontend#257)", async () => {
+    montar();
+    completar();
+    const enviar = screen.getByRole("button", { name: "ENVIAR" });
+    enviar.focus();
+    fireEvent.click(enviar);
+    // Mientras envía el botón se deshabilita y el navegador mueve el foco a <body>.
+    enviar.blur();
+    await screen.findByRole("dialog");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    await waitFor(() => expect(document.activeElement).toBe(enviar));
   });
 
   it("cancela sin enviar", () => {

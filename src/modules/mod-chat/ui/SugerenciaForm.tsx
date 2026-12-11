@@ -62,6 +62,17 @@ export function SugerenciaForm({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const enviarRef = useRef<HTMLButtonElement>(null);
+  // `useDialogoModal` devuelve el foco a quien lo tenía al montarse, pero al
+  // enviar el botón queda deshabilitado y el navegador mueve el foco a <body>.
+  // Al cerrar la confirmación se recupera para devolverlo al disparador (#257).
+  const volverFocoAlEnviar = useRef(false);
+
+  useEffect(() => {
+    if (gracias !== null || !volverFocoAlEnviar.current) return;
+    volverFocoAlEnviar.current = false;
+    enviarRef.current?.focus();
+  }, [gracias]);
 
   const valido =
     titulo.trim().length >= SUGERENCIA_TITULO_MIN &&
@@ -127,6 +138,12 @@ export function SugerenciaForm({
     }
   }
 
+  /** Cierra la confirmación y devuelve el foco al botón que la disparó. */
+  function cerrarConfirmacion() {
+    volverFocoAlEnviar.current = true;
+    setGracias(null);
+  }
+
   return (
     <div className="relative flex flex-col gap-3">
       <div className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-2">
@@ -179,7 +196,7 @@ export function SugerenciaForm({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancelar} className="wf-btn py-3 text-[12px] font-bold bg-white border border-border-default">CANCELAR</button>
-        <button type="button" onClick={() => void enviar()} disabled={!valido || enviando} title={valido ? "Enviar" : "Completa título y descripción"}
+        <button ref={enviarRef} type="button" onClick={() => void enviar()} disabled={!valido || enviando} title={valido ? "Enviar" : "Completa título y descripción"}
           className="wf-btn py-3 text-[12px] font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover disabled:opacity-45 disabled:cursor-not-allowed">
           {enviando ? "ENVIANDO…" : "ENVIAR"}
         </button>
@@ -191,8 +208,8 @@ export function SugerenciaForm({
           esBug={tipo === "BUG"}
           codigo={gracias}
           conCaptura={Boolean(evidencia)}
-          onCerrar={() => setGracias(null)}
-          onEntendido={() => { setGracias(null); onEnviado(gracias); }}
+          onCerrar={cerrarConfirmacion}
+          onEntendido={() => { cerrarConfirmacion(); onEnviado(gracias); }}
         />
       )}
     </div>
