@@ -8,6 +8,11 @@ export { ResumenCheckout } from "./ui/blocks/ResumenCheckout";
 export { RatingPopup } from "./ui/RatingPopup";
 
 export type {
+  PedidoDetalleExito,
+  PedidoExitoVista,
+} from "./domain/pedidoExito";
+
+export type {
   CheckoutPort,
   CheckoutSesionData,
   CrearCheckoutInput,

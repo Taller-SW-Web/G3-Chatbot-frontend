@@ -13,6 +13,7 @@ import {
   pedidoAdmiteReclamo,
 } from "@/modules/mod-orders/domain/utils/elegibilidadReclamo";
 import { resolverResumenPago } from "@/modules/mod-orders/domain/utils/pagoUtils";
+import { useVolverAlHistorial } from "@/modules/mod-orders/ui/useVolverAlHistorial";
 
 const DATE_TIME = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
@@ -48,6 +49,7 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
   const router = useRouter();
   const params = useSearchParams();
   const pedidoId = params.get("pedidoId") ?? "";
+  const volverAlHistorial = useVolverAlHistorial();
 
   const pedido = useQuery({
     queryKey: ["pedido", pedidoId],
@@ -63,7 +65,7 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
         <h2 className="font-heading text-[20px]">Detalle del pedido</h2>
         <p className="text-[14px] text-text-secondary">Elige un pedido desde tu historial.</p>
         <button
-          onClick={() => router.push("/pedidos")}
+          onClick={volverAlHistorial}
           className="wf-btn w-full py-3 text-[12px] font-bold bg-action-primary text-surface-ink"
         >
           IR A MIS PEDIDOS
@@ -128,7 +130,7 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
           </button>
         ) : null}
         <button
-          onClick={() => router.push("/pedidos")}
+          onClick={volverAlHistorial}
           className="text-[14px] font-semibold underline text-text-secondary"
         >
           Volver a mis pedidos
@@ -371,7 +373,7 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
       </div>
 
       <button
-        onClick={() => router.push("/pedidos")}
+        onClick={volverAlHistorial}
         className="text-[14px] font-semibold underline text-text-secondary"
       >
         Volver a mis pedidos

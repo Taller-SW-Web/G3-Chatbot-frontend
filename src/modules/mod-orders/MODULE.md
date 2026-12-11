@@ -16,6 +16,22 @@ para `CREADO` el botón queda deshabilitado con el motivo visible ("Podrás crea
 reclamo cuando se confirme el pago del pedido"). Ventas valida el resto de casos al
 registrar (SPEC-19 Req. 4).
 
+## Filtro por fechas (RN-SGT-15, frontend#251)
+
+`OrderHistoryPage` muestra los campos nativos "Desde"/"Hasta" solo en las pestañas
+"En proceso" y "Finalizados". `listarPedidos` acepta `desde`/`hasta` (`YYYY-MM-DD`)
+y los reenvía sin transformación a `GET /pedidos`; el BFF los propaga a
+`GET /api/v1/pedidos/me` de Ventas. Un rango invertido (`desde > hasta`) se valida
+en el formulario, muestra un error asociado a ambos campos y **no** dispara la
+consulta. "Limpiar" vuelve al listado completo.
+
+Decisión de alcance: el filtro se conserva al alternar entre "En proceso" y
+"Finalizados" (es el mismo listado con otro agrupamiento) y se limpia al entrar a
+"Reembolso/Cambio" o "Reclamos", porque esos listados (`/devoluciones/me` y
+`/reclamos/me`) no publican `desde`/`hasta` y no deben arrastrar un rango oculto.
+El rango aplicado forma parte de la `queryKey`, así que al cambiarlo la paginación
+infinita vuelve a la página 1.
+
 ## Capacidades (specs)
 
 `modules.manifest.json` declara `consulta-estado-pedido`, `seguimiento-despacho`, `notificacion-confirmacion`, `grabacion-pedido` y `retroalimentacion-cliente`. La última se declara porque `mod-orders` decide **cuándo** renderizar el slot CSAT del detalle (`OrderDetailPage.tsx`); el dueño canónico de la capacidad sigue siendo `mod-postventa`, que aporta el componente `DeliveryRating`, el endpoint `POST /pedidos/{pedidoId}/csat` y su estado. Declararla aquí mantiene la matriz módulo→spec alineada con la UI que ya se renderiza, sin mover la propiedad.
@@ -24,20 +40,34 @@ registrar (SPEC-19 Req. 4).
 
 | Tipo | Archivo | Qué expone |
 |---|---|---|
-| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, regla de elegibilidad de reclamo, casos de uso y tipos |
+| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `TabHistorial` y helpers de ruta (`RUTA_HISTORIAL_INICIAL`, `tabHistorialDeRuta`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, regla de elegibilidad de reclamo, casos de uso y tipos |
 
 Los bloques `ListaPedidos` y `EstadoPedido` siguen el contrato de `datos` del delta M5
 (`pedidoId`, `fecha`, `total`, `estado`, `estadoEtiqueta`, `canal`; `hitos` y `seguimiento`), y sus
 tipos se publican para que `mod-chat` los use sin importar el interior del módulo.
+`EstadoPedido` acepta además `talla`, `color` y `variante` opcionales por línea de producto
+(backend #365); hasta que el BFF los publique, las líneas duplicadas se diferencian con el `sku`.
+El hito actual se marca con `aria-current="step"` y un subrayado, para no repetir el estado
+junto al título (#256).
 
 ## Rutas
 
 | Método | Ruta | Caso de uso |
 |---|---|---|
-| GET | `/pedidos` | Historial por pestañas |
-| GET | `/pedidos/[tab]` | Historial filtrado por estado |
+| GET | `/pedidos` | Historial por pestañas (redirige a `/pedidos/proceso`) |
+| GET | `/pedidos/[tab]` | Historial filtrado por estado (`proceso`, `entregados`, `reembolso`, `reclamos`) |
 | GET | `/pedido?pedidoId=` | Detalle del pedido; el CSAT se inyecta como slot |
 | GET | `/seguimiento` | Hitos del despacho |
+
+Las pestañas viven en la URL: al cambiarlas, `OrderHistoryPage` usa
+`router.replace("/pedidos/<tab>", { scroll: false })` para no apilar historial.
+La ruta entrega la pestaña inicial y una pestaña desconocida redirige a
+`/pedidos/proceso`. Al abrir el detalle o el seguimiento desde una pestaña, el
+enlace agrega `?volver=/pedidos/<tab>`; el "Volver" de esas pantallas usa
+`router.back()` solo si el parámetro apunta a una pestaña válida y hay historial,
+y en un enlace directo navega a `/pedidos/<tab>` o `/pedidos/proceso`. Un
+`?volver=` externo o manipulado se descarta. Así se conserva la pestaña
+"Finalizados" (`/pedidos/entregados`) al volver (frontend#252).
 
 ## Endpoints
 
@@ -63,7 +93,7 @@ Mientras backend#361 no esté mergeado, la UI no inventa el desglose ni duplica 
 
 ## Pruebas
 
-- Unitarias: `tests/unit/mod_orders/` (12 archivos)
+- Unitarias: `tests/unit/mod_orders/` (15 archivos)
 
 ## Reglas
 

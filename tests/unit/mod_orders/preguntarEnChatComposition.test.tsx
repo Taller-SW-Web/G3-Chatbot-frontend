@@ -8,6 +8,7 @@ import { useChatStore } from "@/shared/auth/chatStore";
 
 const h = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   params: new URLSearchParams("pedidoId=PED-2026-00891"),
   listarPedidos: vi.fn(),
   obtenerSeguimientoPedido: vi.fn(),
@@ -17,7 +18,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: h.push }),
+  useRouter: () => ({ push: h.push, replace: h.replace }),
   useSearchParams: () => h.params,
 }));
 
@@ -181,7 +182,9 @@ describe("Composición de 'Preguntar en el chat' (RN-CNV-31)", () => {
     );
     const alertaSeguimiento = await screen.findByRole("alert");
     expect(alertaSeguimiento.textContent).toMatch(/No pudimos abrir el chat/i);
-    expect(document.activeElement).toBe(alertaSeguimiento);
+    // El foco se mueve en un efecto posterior al render; esperarlo evita el
+    // flake de CI cuando el runner tarda entre el render y el foco.
+    await waitFor(() => expect(document.activeElement).toBe(alertaSeguimiento));
   });
 
   it("PedidosContent abre conversación con acción directa en estados vacíos (MIS_PEDIDOS, MIS_DEVOLUCIONES, MIS_RECLAMOS) (#253)", async () => {
