@@ -11,7 +11,10 @@ Historial de pedidos por estado, detalle, seguimiento del despacho y reenvío de
 
 El detalle del pedido ofrece "Crear reclamo" (frontend#254) para todo pedido que no
 esté `CREADO`: navega a `/reclamo?pedidoId=…` por ruta, sin importar `mod-postventa`.
-Ventas valida el resto de casos al registrar (SPEC-19 Req. 4).
+La regla vive en `domain/utils/elegibilidadReclamo.ts` y se publica en `public.ts`;
+para `CREADO` el botón queda deshabilitado con el motivo visible ("Podrás crear un
+reclamo cuando se confirme el pago del pedido"). Ventas valida el resto de casos al
+registrar (SPEC-19 Req. 4).
 
 ## Capacidades (specs)
 
@@ -21,7 +24,7 @@ Ventas valida el resto de casos al registrar (SPEC-19 Req. 4).
 
 | Tipo | Archivo | Qué expone |
 |---|---|---|
-| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, casos de uso y tipos |
+| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, regla de elegibilidad de reclamo, casos de uso y tipos |
 
 Los bloques `ListaPedidos` y `EstadoPedido` siguen el contrato de `datos` del delta M5
 (`pedidoId`, `fecha`, `total`, `estado`, `estadoEtiqueta`, `canal`; `hitos` y `seguimiento`), y sus

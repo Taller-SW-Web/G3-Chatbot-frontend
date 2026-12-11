@@ -124,12 +124,19 @@ describe("OrderDetailPage", () => {
     expect(push).toHaveBeenCalledWith("/reclamo?pedidoId=PED-2026-00002");
   });
 
-  it("no ofrece Crear reclamo para un pedido pendiente de pago", async () => {
+  it("deshabilita Crear reclamo y explica el motivo para un pedido pendiente de pago", async () => {
     obtenerPedido.mockResolvedValue({ ...PEDIDO, estado: "CREADO", estadoEtiqueta: "Pendiente de pago" });
     renderPage();
 
     expect(await screen.findByText("Pedido PED-2026-00002")).toBeDefined();
-    expect(screen.queryByRole("button", { name: "CREAR RECLAMO" })).toBeNull();
+    const boton = screen.getByRole("button", { name: "CREAR RECLAMO" }) as HTMLButtonElement;
+    expect(boton.disabled).toBe(true);
+    expect(
+      screen.getByText("Podrás crear un reclamo cuando se confirme el pago del pedido.")
+    ).toBeDefined();
+
+    fireEvent.click(boton);
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("no muestra el slot CSAT cuando el cliente ya calificó la entrega", async () => {

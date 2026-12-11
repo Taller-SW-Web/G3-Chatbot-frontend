@@ -8,6 +8,10 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { container } from "@/shared/di/container";
 import { httpStatus, problemCode } from "@/shared/api/httpError";
 import { resolverInfoAnulacion, sanitizarMotivoHito } from "@/modules/mod-orders/domain/utils/anulacionUtils";
+import {
+  motivoReclamoNoDisponible,
+  pedidoAdmiteReclamo,
+} from "@/modules/mod-orders/domain/utils/elegibilidadReclamo";
 
 const DATE_TIME = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
@@ -134,6 +138,8 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
 
   const data = pedido.data;
   const infoAnulacion = resolverInfoAnulacion(data);
+  const admiteReclamo = pedidoAdmiteReclamo(data.estado);
+  const motivoSinReclamo = motivoReclamoNoDisponible(data.estado);
   const envio = data.envio;
   const tieneEnvio = Boolean(
     envio &&
@@ -309,16 +315,20 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
       {/* frontend#254: acceso visible al Libro de Reclamaciones desde el pedido
           (RN-RCL-01). Un pedido sin pagar (CREADO) aún no tiene compra que reclamar;
           Ventas valida el resto de casos al registrar (SPEC-19 Req. 4). */}
-      {data.estado !== "CREADO" ? (
+      <div className="flex flex-col gap-1">
         <button
           type="button"
+          disabled={!admiteReclamo}
           onClick={() => router.push(`/reclamo?pedidoId=${encodeURIComponent(data.pedidoId)}`)}
-          className="wf-btn py-2.5 px-3 text-[12px] font-bold bg-white border border-border-default text-text-primary hover:bg-surface-cloud inline-flex items-center justify-center gap-1.5"
+          className="wf-btn py-2.5 px-3 text-[12px] font-bold bg-white border border-border-default text-text-primary hover:bg-surface-cloud inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <FileAlertIcon size={16} className="shrink-0" />
           CREAR RECLAMO
         </button>
-      ) : null}
+        {motivoSinReclamo ? (
+          <p className="text-[12px] text-text-secondary">{motivoSinReclamo}</p>
+        ) : null}
+      </div>
 
       <button
         onClick={() => router.push("/pedidos")}
