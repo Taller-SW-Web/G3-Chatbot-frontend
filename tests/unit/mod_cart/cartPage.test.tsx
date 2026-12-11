@@ -424,6 +424,60 @@ describe("CartPage: precio final y regular por línea (#258)", () => {
     expect(within(fila).queryByText(/de ahorro/)).toBeNull();
     expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
   });
+
+  it("con la oferta vencida no tacha el precio ni anuncia ahorro", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [
+        linea({
+          precio: 80,
+          precio_regular: 100,
+          precio_final: 80,
+          ahorro_pct: 20,
+          oferta_hasta: "2020-01-01T00:00:00Z",
+        }),
+      ],
+      subtotal: 100,
+      total: 100,
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).queryByText(/^Hasta el/)).toBeNull();
+    expect(within(fila).getByText("S/ 80.00")).toBeTruthy();
+  });
+
+  it("sin ahorro_pct mantiene el regular tachado y omite el badge", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 80, precio_regular: 100, precio_final: 80, ahorro_pct: undefined })],
+      subtotal: 80,
+      total: 80,
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")?.textContent).toBe("S/ 100.00");
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).getByText("S/ 80.00")).toBeTruthy();
+  });
+
+  it("con precio_final inválido cae al precio de la línea", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 100, precio_regular: null, precio_final: "n/a" })],
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
+  });
 });
 
 describe("CartPage: ir a pagar sin celular verificado", () => {
