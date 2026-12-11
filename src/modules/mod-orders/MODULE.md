@@ -38,6 +38,18 @@ tipos se publican para que `mod-chat` los use sin importar el interior del módu
 
 `POST /pedidos/{pedidoId}/csat` pertenece a `mod-postventa` desde la decisión #186.
 
+## Desglose de pago (`pago`)
+
+`OrderDetailPage` muestra la sección **Resumen de pago** (subtotal, descuento, envío y total) solo cuando el detalle trae al menos un campo de desglose. Si solo llega `pago.total`, no se pinta: el total ya está en la cabecera y no se duplica. El adapter acepta montos `number` o string decimal (G5 serializa `Decimal`), descarta valores inválidos y no rellena ceros.
+
+Dependencia externa:
+
+- G5 sí publica `PedidoDetalle.pago` con `subtotal` (nullable), `descuentoCupon` (siempre, `0` sin cupón), `costoEnvio` (nullable) y `total` (`ventas.yaml` v1.11.0; `PedidoDetalle.Pago`).
+- El BFF todavía no lo proyecta: `OrderDetailResponse` no declara `pago` y valida con `extra="ignore"`, así que el frontend no lo recibe y la sección queda inerte. Seguimiento en **backend#361**.
+- El fixture `tests/contract/shared/fixtures/g5_pedido_detalle.json` está desactualizado (solo `total`, `moneda`, `metodoPago` y `estado`); no es prueba de que G5 no exponga el desglose.
+
+Mientras backend#361 no esté mergeado, la UI no inventa el desglose ni duplica el total. El delta de `consulta-estado-pedido` para esta sección se propone en el PR de frontend #270.
+
 ## Dependencias externas
 
 `mod-checkout` (declarada en el manifiesto; hoy solo comparte tipos de pedido). Expone `pedidosPort` para que `mod-postventa` consulte el pedido sin tocar el adapter.
