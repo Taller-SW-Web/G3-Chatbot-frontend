@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { BloqueCarrito } from "@/modules/mod-cart/public";
 import { FormularioGenerico } from "@/modules/mod-chat/ui/blocks/FormularioGenerico";
-import { SelectorVariante } from "@/modules/mod-catalog/public";
+import { ProductImage, SelectorVariante } from "@/modules/mod-catalog/public";
 import { useChatStore } from "@/shared/auth/chatStore";
 import { verDetalleProductoUseCase } from "@/modules/mod-catalog/public";
 import { container } from "@/shared/di/container";
@@ -48,11 +48,20 @@ const ETIQUETA_ATRIBUTO: Record<string, string> = { talla: "Talla", color: "Colo
  */
 export function SelectorVarianteChat({
   productId,
+  name,
+  image,
+  busy = false,
+  failed = false,
   faltantes,
   seleccionInicial,
   onAccion,
 }: {
   productId: string;
+  name?: string | null;
+  image?: string | null;
+  busy?: boolean;
+  /** The last action failed: lets a submitted selector be used again. */
+  failed?: boolean;
   faltantes: string[];
   /** Attributes the customer already gave (e.g. talla 42); never asked again. */
   seleccionInicial?: Record<string, string>;
@@ -60,6 +69,17 @@ export function SelectorVarianteChat({
 }) {
   const [seleccion, setSeleccion] = useState<Record<string, string>>(seleccionInicial ?? {});
   const [enviado, setEnviado] = useState(false);
+  /** This selector submitted and its action cycle has not finished yet. */
+  const [enCurso, setEnCurso] = useState(false);
+  const [antesBusy, setAntesBusy] = useState(busy);
+  if (busy !== antesBusy) {
+    setAntesBusy(busy);
+    if (antesBusy && !busy && enCurso) {
+      setEnCurso(false);
+      // Success keeps the selector locked (the product is already in the cart); only a failure re-enables it.
+      if (failed) setEnviado(false);
+    }
+  }
   const detalle = useQuery({
     queryKey: ["catalogo", "detalle", productId],
     queryFn: () => verDetalleProductoUseCase(container.catalogo, productId),
@@ -80,14 +100,16 @@ export function SelectorVarianteChat({
     producto.missingData?.length || !canAddWithAvailability(producto.availability)) {
     return <p role="status" className="text-[13px] text-text-secondary">No podemos agregar este producto ahora. Vuelve a consultar en un momento.</p>;
   }
+  const imagenProducto = image || producto.image;
   const atributos = faltantes.filter((f) => f === "talla" || f === "color");
 
   function elegir(atributo: string, valor: string) {
-    if (enviado || !onAccion) return;
+    if (busy || enviado || !onAccion) return;
     const siguiente = { ...seleccion, [atributo]: valor };
     setSeleccion(siguiente);
     if (atributos.every((a) => siguiente[a]) && findVariantSku(producto, siguiente.talla ?? null, siguiente.color ?? null)) {
       setEnviado(true);
+      setEnCurso(true);
       onAccion(accionAgregarVariante(productId, siguiente));
     }
   }
@@ -97,15 +119,22 @@ export function SelectorVarianteChat({
       data-testid="bloque-selector-variante"
       className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-3"
     >
-      {atributos.map((atributo) => (
-        <SelectorVariante
-          key={atributo}
-          atributo={ETIQUETA_ATRIBUTO[atributo] ?? atributo}
-          opciones={opcionesDeAtributo(producto, atributo, seleccion)}
-          valor={seleccion[atributo] ?? "Elige"}
-          onChange={(v) => elegir(atributo, v)}
-        />
-      ))}
+      <div className="flex items-center gap-2">
+        {imagenProducto && <ProductImage src={imagenProducto} alt={name || producto.name} className="h-12 w-12" />}
+        <p className="font-semibold">{name || producto.name}</p>
+      </div>
+      {enviado && busy && <p role="status" aria-live="polite">Añadiendo…</p>}
+      <fieldset disabled={busy || enviado} aria-busy={busy} className="flex flex-col gap-3">
+        {atributos.map((atributo) => (
+          <SelectorVariante
+            key={atributo}
+            atributo={ETIQUETA_ATRIBUTO[atributo] ?? atributo}
+            opciones={opcionesDeAtributo(producto, atributo, seleccion)}
+            valor={seleccion[atributo] ?? "Elige"}
+            onChange={(v) => elegir(atributo, v)}
+          />
+        ))}
+      </fieldset>
     </div>
   );
 }
