@@ -16,9 +16,16 @@ const h = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: h.push }) }));
 vi.mock("@/shared/di/container", () => ({ container: { carrito: {}, chat: {} } }));
 vi.mock("@/modules/mod-cart/application/agregarProductoAlCarritoUseCase", () => ({ agregarProductoAlCarritoUseCase: h.agregar }));
+vi.mock("@/modules/mod-chat/application/crearConversacionUseCase", () => ({
+  crearConversacionUseCase: h.crear,
+}));
 // `useHomeActions` carga el chat bajo demanda desde el public.ts: se mockea esa
-// superficie para no transformar el barrel completo (markdown, bloques, SSE).
-vi.mock("@/modules/mod-chat/public", () => ({ crearConversacionUseCase: h.crear }));
+// superficie para no transformar el barrel completo (markdown, bloques, SSE),
+// manteniendo la implementación real de `abrirChatUseCase`.
+vi.mock("@/modules/mod-chat/public", async () => {
+  const { abrirChatUseCase } = await import("@/modules/mod-chat/application/abrirChatUseCase");
+  return { crearConversacionUseCase: h.crear, abrirChatUseCase };
+});
 
 const producto: CatalogCardItem = {
   product_id: "p1",

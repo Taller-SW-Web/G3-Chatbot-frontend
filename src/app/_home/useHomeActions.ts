@@ -44,6 +44,7 @@ export function useHomeActions() {
   const ultimaConversacionId = useChatStore((s) => s.ultimaConversacionId);
   const setUltimaConversacionId = useChatStore((s) => s.setUltimaConversacionId);
   const setPrimerMensaje = useChatStore((s) => s.setPrimerMensaje);
+  const setPrimeraAccion = useChatStore((s) => s.setPrimeraAccion);
 
   /** Conversación creada por este intento: se reutiliza si el agregado se reintenta. */
   const convCreadaRef = useRef<string | null>(null);
@@ -91,9 +92,16 @@ export function useHomeActions() {
 
   /** Crea una conversación real, deja el texto como primer mensaje y abre el chat. */
   async function onAbrirChat(texto: string): Promise<void> {
-    const { conversacionId } = await crearConversacionChat();
-    setPrimerMensaje(texto);
-    router.push(`/chat/${encodeURIComponent(conversacionId)}`);
+    const { abrirChatUseCase } = await import("@/modules/mod-chat/public");
+    await abrirChatUseCase(
+      container.chat,
+      { tipo: "mensaje", texto },
+      {
+        setPrimerMensaje,
+        setPrimeraAccion,
+        navegar: (ruta) => router.push(ruta),
+      }
+    );
   }
 
   return { onAgregar, onAbrirChat };

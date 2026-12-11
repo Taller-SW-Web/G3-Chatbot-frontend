@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { TruckIcon } from "@/shared/ui/icons";
+import { TruckIcon, MessagePlusIcon } from "@/shared/ui/icons";
 import { EstadoPedido } from "@/modules/mod-orders/ui/blocks/EstadoPedido";
 import { container } from "@/shared/di/container";
 
@@ -33,7 +33,14 @@ function formatDate(value: string | null | undefined): string {
 }
 
 /** `/seguimiento?pedidoId=...`: estado e hitos reales del despacho (SPEC-18). */
-export function SeguimientoPage() {
+export function SeguimientoPage({
+  onPreguntarEnChat,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre el seguimiento del pedido (SPEC-05 Req. 13, RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const params = useSearchParams();
   const pedidoId = params.get("pedidoId") ?? "";
@@ -134,14 +141,20 @@ export function SeguimientoPage() {
         </p>
       )}
 
-      <button
-        disabled
-        title="Próximamente"
-        aria-label="Preguntar en el chat (próximamente)"
-        className="wf-btn py-3 text-[12px] font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover disabled:opacity-45 disabled:cursor-not-allowed"
-      >
-        PREGUNTAR EN EL CHAT
-      </button>
+      {onPreguntarEnChat ? (
+        <button
+          type="button"
+          disabled={chatOcupado}
+          onClick={() =>
+            onPreguntarEnChat(`Tengo una consulta sobre el seguimiento de mi pedido ${data.pedidoId}`)
+          }
+          aria-label={`Preguntar en el chat sobre el seguimiento del pedido ${data.pedidoId}`}
+          className="wf-btn py-3 text-[12px] font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <MessagePlusIcon size={16} className="shrink-0" />
+          PREGUNTAR EN EL CHAT
+        </button>
+      ) : null}
       <button
         onClick={() => router.push("/pedidos")}
         className="text-[14px] font-semibold underline text-text-secondary"
