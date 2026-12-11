@@ -83,8 +83,13 @@ export function ModalShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // WCAG 2.4.3: guarda el foco previo y lo devuelve al cerrar el modal.
   useEffect(() => {
+    const focoPrevio = document.activeElement;
     ref.current?.focus();
+    return () => {
+      if (focoPrevio instanceof HTMLElement && focoPrevio.isConnected) focoPrevio.focus();
+    };
   }, []);
 
   return (
@@ -139,6 +144,7 @@ export function DetalleProducto({
       {showGallery && imagenes.length > 0 && (
         <div
           data-testid="detalle-galeria"
+          role="group"
           aria-label="Imágenes del producto"
           className="flex gap-2 overflow-x-auto no-scrollbar"
         >
@@ -168,8 +174,8 @@ export function DetalleProducto({
       )}
       {caracteristicas.length > 0 && (
         <dl data-testid="detalle-caracteristicas" className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[13px]">
-          {caracteristicas.map((row) => (
-            <div key={row.nombre} className="contents">
+          {caracteristicas.map((row, i) => (
+            <div key={`${row.nombre}-${i}`} className="contents">
               <dt className="font-bold">{sanitize(row.nombre)}</dt>
               <dd className="text-text-secondary">{sanitize(row.valor)}</dd>
             </div>
