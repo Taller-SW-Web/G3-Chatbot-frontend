@@ -165,6 +165,8 @@ describe("SugerenciaForm (SPEC-24 Req. 4)", () => {
 
     const dialogo = await screen.findByRole("dialog", { name: "¡GRACIAS POR TU SUGERENCIA!" });
     const capa = screen.getByTestId("sugerencia-confirmacion-capa");
+    // El mismo efecto que enfoca "ENTENDIDO" deja inerte el resto de la página.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
     // La capa vive en <body>, fuera del bloque del formulario, y es fija a pantalla completa.
     expect(capa.parentElement).toBe(document.body);
     expect(container.contains(capa)).toBe(false);
@@ -173,7 +175,6 @@ describe("SugerenciaForm (SPEC-24 Req. 4)", () => {
     expect(capa.contains(dialogo)).toBe(true);
     // El formulario queda inerte mientras el modal está abierto.
     expect(container.inert).toBe(true);
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "ENTENDIDO" })));
   });
 
   it("cierra la confirmación con Escape sin descartar lo escrito", async () => {
