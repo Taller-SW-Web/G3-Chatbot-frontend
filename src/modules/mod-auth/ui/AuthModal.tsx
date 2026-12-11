@@ -63,6 +63,20 @@ type AvisoCarrito = {
   }>;
 };
 
+/** Enmascara igual que `mask_email` del backend para que 201 y 409 sean indistinguibles (RN-IDE-07). */
+function enmascararCorreoRegistro(correo: string): string {
+  const limpio = correo.trim();
+  const at = limpio.indexOf("@");
+  if (at <= 0 || at === limpio.length - 1) return "***";
+  const local = limpio.slice(0, at);
+  const domain = limpio.slice(at + 1);
+  const masked =
+    local.length <= 2
+      ? "*".repeat(local.length)
+      : `${local[0]}${"*".repeat(local.length - 2)}${local[local.length - 1]}`;
+  return `${masked}@${domain}`;
+}
+
 /** SPEC-03 Req. 4: aviso de fusión + ajustes por línea, listo para el banner. */
 function mensajeAvisoCarrito(answer: AvisoCarrito): string | null {
   if (!answer.avisoCarrito) return null;
@@ -186,6 +200,15 @@ export function AuthModal() {
       setPaso("verificar-correo");
     } catch (error) {
       const { status, code, errores } = problemDe(error);
+      // RN-IDE-07 / #255: ante correo ya registrado (409 CORREO_NO_DISPONIBLE),
+      // mostrar la misma pantalla de confirmación que en un registro nuevo, sin estilo de error.
+      if (code === "CORREO_NO_DISPONIBLE" || status === 409) {
+        setCorreoRegistrado(enmascararCorreoRegistro(d.correo));
+        setCorreoIngresado(d.correo);
+        setReenvioEstado({});
+        setPaso("verificar-correo");
+        return;
+      }
       const fallo = describeRegistroFailure(status, code, errores);
       setError(fallo.message);
       setErroresCampo(fallo.erroresCampo);
