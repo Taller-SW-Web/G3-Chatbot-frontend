@@ -53,6 +53,12 @@ Las acciones de cliente `IR_A_CHECKOUT`, `CERRAR_SESION`, `NUEVO_CHAT` y `BUSCAR
 interceptan en `ChatPage` antes de `ejecutarAccionChatUseCase`: una sola vez por turno, nunca al
 rehidratar el historial. `/buscar` recibe el término en `payload.q`.
 
+`VER_DETALLE_PRODUCTO` no se resuelve en el cliente: viaja por REST con el resto de acciones
+(SPEC-05 Req. 8), queda registrada en el historial y el `ChatPage` abre `ProductDetailModal` con el
+`product_id` del bloque `DETALLE_PRODUCTO` o, en su defecto, del payload. `AGREGAR_AL_CARRITO` se
+espera antes de cerrar el modal; si el chat está ocupado o la acción falla, el modal sigue abierto
+con un aviso `role="alert"`.
+
 ## Accesibilidad
 
 - El historial es una región viva `role="log"` (`aria-live="polite"`, `aria-relevant="additions"`) y el indicador de escritura `role="status"`; con `prefers-reduced-motion: reduce` los puntos de `.tdot` dejan de animarse.
