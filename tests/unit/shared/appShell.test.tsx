@@ -80,6 +80,27 @@ beforeAll(async () => {
 }, 30_000);
 
 describe("AppShell", () => {
+  it("usa el shell a pantalla completa, sin el marco de celular", () => {
+    const { container } = montar(shell("home"));
+    const root = container.firstElementChild;
+
+    expect(root?.classList.contains("app-shell")).toBe(true);
+    expect(root?.classList.contains("wf-phone")).toBe(false);
+  });
+
+  it("en el inicio enlaza a Términos y privacidad sin sesión", () => {
+    montar(shell("home"));
+
+    expect(screen.getByRole("navigation", { name: "Enlaces legales" })).toBeDefined();
+    expect(screen.getByRole("link", { name: "Términos y condiciones" }).getAttribute("href")).toBe("/terminos");
+    expect(screen.getByRole("link", { name: "Política de privacidad" }).getAttribute("href")).toBe("/privacidad");
+  });
+
+  it("no pinta el pie legal en pantallas internas", () => {
+    montar(shell("carrito"));
+    expect(screen.queryByRole("navigation", { name: "Enlaces legales" })).toBeNull();
+  });
+
   it("muestra y cierra el aviso de carrito fusionado", () => {
     useChatStore.setState({ avisoCarrito: "Unimos los productos que agregaste con los de tu cuenta" });
     montar(shell("home"));
