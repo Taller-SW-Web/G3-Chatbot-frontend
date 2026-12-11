@@ -426,7 +426,7 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
           </p>
         )}
 
-        <div className="grid min-h-[420px] grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           {productos.map((p) => (
             <ProductCard key={p.product_id} producto={p} agregando={agregandoId === p.product_id}
               onDetalle={(item) => setDetalleId(item.product_id)}
