@@ -16,6 +16,22 @@ para `CREADO` el botón queda deshabilitado con el motivo visible ("Podrás crea
 reclamo cuando se confirme el pago del pedido"). Ventas valida el resto de casos al
 registrar (SPEC-19 Req. 4).
 
+## Filtro por fechas (RN-SGT-15, frontend#251)
+
+`OrderHistoryPage` muestra los campos nativos "Desde"/"Hasta" solo en las pestañas
+"En proceso" y "Finalizados". `listarPedidos` acepta `desde`/`hasta` (`YYYY-MM-DD`)
+y los reenvía sin transformación a `GET /pedidos`; el BFF los propaga a
+`GET /api/v1/pedidos/me` de Ventas. Un rango invertido (`desde > hasta`) se valida
+en el formulario, muestra un error asociado a ambos campos y **no** dispara la
+consulta. "Limpiar" vuelve al listado completo.
+
+Decisión de alcance: el filtro se conserva al alternar entre "En proceso" y
+"Finalizados" (es el mismo listado con otro agrupamiento) y se limpia al entrar a
+"Reembolso/Cambio" o "Reclamos", porque esos listados (`/devoluciones/me` y
+`/reclamos/me`) no publican `desde`/`hasta` y no deben arrastrar un rango oculto.
+El rango aplicado forma parte de la `queryKey`, así que al cambiarlo la paginación
+infinita vuelve a la página 1.
+
 ## Capacidades (specs)
 
 `modules.manifest.json` declara `consulta-estado-pedido`, `seguimiento-despacho`, `notificacion-confirmacion`, `grabacion-pedido` y `retroalimentacion-cliente`. La última se declara porque `mod-orders` decide **cuándo** renderizar el slot CSAT del detalle (`OrderDetailPage.tsx`); el dueño canónico de la capacidad sigue siendo `mod-postventa`, que aporta el componente `DeliveryRating`, el endpoint `POST /pedidos/{pedidoId}/csat` y su estado. Declararla aquí mantiene la matriz módulo→spec alineada con la UI que ya se renderiza, sin mover la propiedad.
