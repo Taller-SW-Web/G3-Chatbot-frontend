@@ -13,12 +13,12 @@ export function mensajeCarrito(code: string | null | undefined): string {
     case "LIMITE_CANTIDAD":
       return "El máximo por producto es 10 unidades.";
     case "LINEA_AMBIGUA":
-      return "¿Cuáles? Elige la línea exacta.";
+      return "¿Cuáles? Elige el producto exacto.";
     case "LINEA_NO_ENCONTRADA":
-      return "Esa línea ya no está en tu carrito.";
+      return "Ese producto ya no está en tu carrito.";
     case "CONFLICTO":
     case "CARRITO_DESACTUALIZADO":
-      return "Tu carrito cambió mientras elegías. Revisa las líneas marcadas.";
+      return "Tu carrito cambió mientras elegías. Revisa los productos marcados.";
     case "VARIANTE_REQUERIDA":
       return "Elige talla y color antes de agregar.";
     case "REQUIERE_SESION":
