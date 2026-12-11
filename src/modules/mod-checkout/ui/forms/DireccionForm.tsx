@@ -5,8 +5,13 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useChatStore } from "@/shared/auth/chatStore";
 import type { TipoDocumento } from "@/shared/auth/Cliente";
-import { direccionSchema, type DireccionInput } from "@/modules/mod-checkout/domain/schemas/direccion.schema";
-import { DISTRITOS_LIMA } from "@/modules/mod-checkout/domain/ubicaciones";
+import {
+  direccionEnvioSchema,
+  direccionSchema,
+  type DireccionEnvioInput,
+  type DireccionInput,
+} from "@/modules/mod-checkout/domain/schemas/direccion.schema";
+import { DISTRITOS, resolverUbicacion } from "@/modules/mod-checkout/domain/ubicaciones";
 
 const tiposDocumento: TipoDocumento[] = ["DNI", "RUC", "CE", "PASAPORTE"];
 
@@ -26,6 +31,7 @@ export type DireccionGuardadaInput = {
 
 export function DireccionForm({
   onValid,
+  onDireccionValid,
   guardarDireccion = false,
   onGuardarChange,
   summary,
@@ -33,6 +39,8 @@ export function DireccionForm({
   avisoDireccion,
 }: {
   onValid: (d: DireccionInput | null) => void;
+  /** SPEC-12 Req. 4: destinatario, dirección y distrito apenas son válidos (cotización). */
+  onDireccionValid?: (d: DireccionEnvioInput | null) => void;
   /** SPEC-12: el cliente decide si la dirección queda guardada en su perfil. */
   guardarDireccion?: boolean;
   onGuardarChange?: (guardar: boolean) => void;
@@ -93,6 +101,8 @@ export function DireccionForm({
   });
   const values = useWatch({ control });
   const docTipo = useWatch({ control, name: "docTipo" });
+  const distrito = useWatch({ control, name: "distrito" });
+  const ubicacion = resolverUbicacion(distrito ?? "");
 
   useEffect(() => {
     if (direccionGuardada?.direccion && direccionGuardada?.distrito && !cambiado) {
@@ -111,9 +121,15 @@ export function DireccionForm({
   }, [usandoGuardada, cliente?.nombreCompleto, tipoPerfil, dirtyFields.nombre, dirtyFields.docTipo, setValue]);
 
   useEffect(() => {
+    // La cotización solo necesita la dirección (SPEC-12 Req. 4); el documento
+    // se valida aparte y solo condiciona el pago (RN-CHK-17).
+    if (onDireccionValid) {
+      const envio = direccionEnvioSchema.safeParse(values);
+      onDireccionValid(envio.success ? envio.data : null);
+    }
     const parsed = direccionSchema.safeParse(values);
     onValid(parsed.success ? parsed.data : null);
-  }, [values, onValid]);
+  }, [values, onValid, onDireccionValid]);
 
   useEffect(() => {
     if (touchedFields.docNum) void trigger("docNum");
@@ -177,8 +193,13 @@ export function DireccionForm({
           aria-invalid={Boolean(distritoError)} aria-describedby={distritoError ? "direccion-distrito-error" : undefined}
           className="wf-input px-2 py-2.5 text-sm">
           <option value="">Elige un distrito</option>
-          {DISTRITOS_LIMA.map((d) => <option key={d} value={d}>{d}</option>)}
+          {DISTRITOS.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
+        {ubicacion && (
+          <span data-testid="direccion-ubicacion" className="text-[11px] text-text-secondary">
+            {ubicacion.departamento} · {ubicacion.provincia}
+          </span>
+        )}
         {distritoError && <span id="direccion-distrito-error" className="text-[12px] text-error-default">{distritoError}</span>}
       </div>
       <div className="flex flex-col gap-1">

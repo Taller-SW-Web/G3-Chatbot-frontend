@@ -112,6 +112,14 @@ function resetStore() {
 }
 
 function llenarDireccionValida() {
+  llenarDireccionSinDocumento();
+  fireEvent.change(screen.getByLabelText("Número de documento"), {
+    target: { value: "12345678" },
+  });
+}
+
+/** RN-CHK-03: con destinatario, dirección y distrito ya se puede cotizar. */
+function llenarDireccionSinDocumento() {
   fireEvent.change(screen.getByLabelText("Nombre completo"), {
     target: { value: "Diego Comprador" },
   });
@@ -120,9 +128,6 @@ function llenarDireccionValida() {
   });
   fireEvent.change(screen.getByLabelText("Distrito de entrega"), {
     target: { value: "Miraflores" },
-  });
-  fireEvent.change(screen.getByLabelText("Número de documento"), {
-    target: { value: "12345678" },
   });
 }
 
@@ -193,6 +198,118 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
     await waitFor(() => expect(button.hasAttribute("disabled")).toBe(true));
     expect(screen.getByText("Envío: se calcula al elegir la dirección")).toBeDefined();
     expect(screen.getByText("Completa la dirección y el documento para continuar.")).toBeDefined();
+  });
+
+  it("cotiza el envío con la dirección completa aunque falte el documento (RN-CHK-03)", async () => {
+    renderCheckout();
+    llenarDireccionSinDocumento();
+
+    await waitFor(() =>
+      expect(mockApi.cotizarEnvio).toHaveBeenCalledWith(
+        expect.objectContaining({
+          destinatario: "Diego Comprador",
+          direccion: "Av. Las Palmeras 123",
+          distrito: "Miraflores",
+        })
+      )
+    );
+    expect(await screen.findByText(/Envío a Miraflores: S\/ 12\.50/)).toBeDefined();
+
+    const btn = screen.getByRole("button", { name: /Continuar al pago/i });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(true));
+    expect(screen.getByText("Completa el documento del comprobante para continuar.")).toBeDefined();
+    // El error del documento solo aparece cuando el campo fue tocado.
+    expect(screen.queryByText("El DNI tiene 8 dígitos")).toBeNull();
+
+    // El documento sigue condicionando "Continuar al pago".
+    fireEvent.change(screen.getByLabelText("Número de documento"), { target: { value: "12345678" } });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(false));
+
+    fireEvent.change(screen.getByLabelText("Número de documento"), { target: { value: "" } });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(true));
+  });
+
+  it("recotiza al cambiar de distrito (RN-CHK-09)", async () => {
+    renderCheckout();
+    llenarDireccionSinDocumento();
+    await waitFor(() =>
+      expect(mockApi.cotizarEnvio).toHaveBeenCalledWith(
+        expect.objectContaining({ distrito: "Miraflores" })
+      )
+    );
+
+    mockApi.cotizarEnvio.mockResolvedValueOnce({
+      coberturaDisponible: true,
+      costoEnvio: 15,
+      moneda: "PEN",
+      plazoEstimadoDias: 2,
+      distrito: "Barranco",
+    });
+    fireEvent.change(screen.getByLabelText("Distrito de entrega"), {
+      target: { value: "Barranco" },
+    });
+
+    await waitFor(() =>
+      expect(mockApi.cotizarEnvio).toHaveBeenLastCalledWith(
+        expect.objectContaining({ distrito: "Barranco" })
+      )
+    );
+    expect(await screen.findByText(/Envío a Barranco: S\/ 15\.00/)).toBeDefined();
+  });
+
+  it("un distrito sin cobertura muestra el aviso de RN-CHK-06 y bloquea el pago", async () => {
+    mockApi.cotizarEnvio.mockRejectedValueOnce({
+      response: { status: 422, data: { code: "SIN_COBERTURA", distrito: "Barranco" } },
+    });
+
+    renderCheckout();
+    llenarDireccionSinDocumento();
+    fireEvent.change(screen.getByLabelText("Distrito de entrega"), {
+      target: { value: "Barranco" },
+    });
+
+    const aviso = await screen.findByTestId("aviso-sin-cobertura");
+    expect(aviso.textContent).toContain("Aún no llegamos a Barranco");
+    expect(aviso.textContent).toContain("Prueba con otro distrito");
+    expect(screen.queryByText(/No pudimos calcular el envío/)).toBeNull();
+    expect(screen.queryByText(/Envío: se calcula al elegir la dirección/)).toBeNull();
+
+    // Ni con un documento válido se habilita el pago.
+    fireEvent.change(screen.getByLabelText("Número de documento"), { target: { value: "12345678" } });
+    const btn = screen.getByRole("button", { name: /Continuar al pago/i });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(true));
+    expect(mockApi.iniciarCheckout).not.toHaveBeenCalled();
+  });
+
+  it("una cotización sin cobertura (200) también avisa y bloquea el pago", async () => {
+    mockApi.cotizarEnvio.mockResolvedValueOnce({
+      coberturaDisponible: false,
+      costoEnvio: 0,
+      moneda: "PEN",
+      plazoEstimadoDias: 0,
+      distrito: "Barranco",
+    });
+
+    renderCheckout();
+    llenarDireccionSinDocumento();
+    fireEvent.change(screen.getByLabelText("Distrito de entrega"), {
+      target: { value: "Barranco" },
+    });
+
+    expect((await screen.findByTestId("aviso-sin-cobertura")).textContent).toContain(
+      "Aún no llegamos a Barranco"
+    );
+    fireEvent.change(screen.getByLabelText("Número de documento"), { target: { value: "12345678" } });
+    const btn = screen.getByRole("button", { name: /Continuar al pago/i });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(true));
+  });
+
+  it("ofrece los 50 distritos del ubigeo en el selector (RN-CHK-03)", () => {
+    renderCheckout();
+    const select = screen.getByLabelText("Distrito de entrega") as HTMLSelectElement;
+    expect(select.querySelectorAll("option")).toHaveLength(51);
+    expect(screen.getByRole("option", { name: "Barranco" })).toBeDefined();
+    expect(screen.getByRole("option", { name: "Ventanilla" })).toBeDefined();
   });
 
   it("permite reintentar si falla la consulta del total", async () => {
@@ -329,7 +446,7 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
         }),
         expect.any(String)
       );
-      expect(navMock.push).toHaveBeenCalledWith("/exito");
+      expect(navMock.push).toHaveBeenCalledWith("/exito?pedidoId=PED-REAL-1");
       expect(useChatStore.getState().ultimoPedido).not.toBeNull();
     });
   });
@@ -677,7 +794,7 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
     expect(
       await screen.findByText("No se pudo obtener el identificador del pedido confirmado.")
     ).toBeDefined();
-    expect(navMock.push).not.toHaveBeenCalledWith("/exito");
+    expect(navMock.push.mock.calls.some(([ruta]) => String(ruta).startsWith("/exito"))).toBe(false);
   });
 
   it("timer agotado o 410: 'Volver a intentar' crea nuevo checkout y reinicia", async () => {
