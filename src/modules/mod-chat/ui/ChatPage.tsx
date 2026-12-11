@@ -123,6 +123,8 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const accionOcupada = pendingActionId !== null;
   const [eligeCategoria, setEligeCategoria] = useState(false);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
+  /** True only when the last action itself failed (not when only the history reload failed). */
+  const [accionFallida, setAccionFallida] = useState(false);
   const [avisoAdjuntos, setAvisoAdjuntos] = useState(false);
   const [origenAdjuntos, setOrigenAdjuntos] = useState(false);
   /** Producto cuyo detalle se muestra en el modal (el `product_id` lo fija la acción REST). */
@@ -320,6 +322,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       accionOcupadaRef.current = true;
       setPendingActionId(accion.id);
       setErrorAccion(null);
+      setAccionFallida(false);
       try {
         // Toda acción de botón viaja por REST al mismo caso de uso que usa el LLM
         // (SPEC-05 Req. 8). El detalle se abre después, con el `product_id` del resultado:
@@ -339,6 +342,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
           const productId = productIdDelResultado(bloques, accion.payload);
           if (error) {
             setErrorAccion(error);
+            setAccionFallida(true);
           } else if (!productId) {
             setErrorAccion("No pudimos cargar el detalle del producto.");
           } else {
@@ -358,6 +362,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       } catch {
         const mensaje = "No se pudo completar la acción. Inténtalo de nuevo.";
         setErrorAccion(mensaje);
+        setAccionFallida(true);
         return { ok: false, ocupado: false, mensaje };
       } finally {
         accionOcupadaRef.current = false;
@@ -493,6 +498,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
             typing={mostrarEscribiendo(estado, borrador)}
             pendingActionId={pendingActionId}
             actionsBusy={bloqueado}
+            actionFailed={accionFallida}
             aviso={aviso}
             onReintentar={() => void reintentar()}
             onQuickAction={bloqueado ? undefined : ejecutarAccionRapida}
