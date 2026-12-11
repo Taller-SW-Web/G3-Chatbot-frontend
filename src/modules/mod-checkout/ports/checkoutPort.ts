@@ -57,7 +57,22 @@ export type ResultadoPago = {
   nuevoEstado?: string;
 };
 
+/** Dirección guardada del cliente devuelta por `GET /api/v1/direcciones` (SPEC-12). */
+export type DireccionGuardadaDTO = {
+  id: string;
+  etiqueta?: string | null;
+  destinatario?: string | null;
+  departamento?: string;
+  provincia?: string;
+  distrito: string;
+  direccion: string;
+  referencia?: string | null;
+  predeterminada?: boolean;
+};
+
 export interface CheckoutPort {
+  /** SPEC-12: Lista las direcciones guardadas del cliente para prellenar el checkout. */
+  listarDireccionesGuardadas?(): Promise<DireccionGuardadaDTO[]>;
   /** SPEC-14: Inicia sesión de checkout en backend con vigencia de 15 min. */
   iniciarCheckout(input: CrearCheckoutInput, idempotencyKey?: string): Promise<CheckoutSesionData>;
   /** SPEC-14: Consulta estado del checkout e intentos restantes. */
