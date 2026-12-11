@@ -91,6 +91,29 @@ describe("A17 · disponibilidad y precio en tarjetas", () => {
     expect(onAdd).not.toHaveBeenCalled();
   });
 
+  it("el modal pinta las tallas en orden ascendente (issue #243)", () => {
+    const detail = mapProductDetail({
+      ...messiClub,
+      has_variants: true,
+      single_sku: null,
+      variants: [
+        { sku: "D-42", talla: "42", color: "Negro" },
+        { sku: "D-40", talla: "40", color: "Negro" },
+        { sku: "D-38", talla: "38", color: "Negro" },
+      ],
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ProductDetailModal p={detail} onClose={vi.fn()} onAdd={vi.fn()} />
+      </QueryClientProvider>
+    );
+
+    const grupo = screen.getByRole("group", { name: "Talla" });
+    expect(
+      Array.from(grupo.querySelectorAll("button")).map((boton) => boton.textContent)
+    ).toEqual(["38", "40", "42"]);
+  });
+
   it("mapea a INDETERMINADO solo el literal del contrato", () => {
     expect(toAvailabilityState("INDETERMINADO")).toBe("INDETERMINADO");
     expect(toAvailabilityState(undefined)).toBe("SIN_DATO");

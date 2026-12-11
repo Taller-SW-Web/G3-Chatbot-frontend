@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { BloqueCarrito } from "@/modules/mod-cart/ui/blocks/BloqueCarrito";
 import type { DatosCarritoBloque } from "@/modules/mod-cart/domain/entities/DatosCarritoBloque";
 
@@ -128,5 +128,90 @@ describe("BloqueCarrito: gate de pago (SPEC-11)", () => {
 
     fireEvent.click(btn);
     expect(onPagar).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("BloqueCarrito: precio por línea (#271)", () => {
+  afterEach(cleanup);
+
+  const baseDatos: DatosCarritoBloque = {
+    lineas: [
+      {
+        item_id: "item-1",
+        sku: "SKU-1",
+        nombre: "Zapatilla running",
+        cantidad: 2,
+        precio: 150,
+        disponible: true,
+      },
+    ],
+    subtotal: 300,
+    total: 300,
+    promociones_ok: true,
+  };
+
+  function filaDeLaLinea(): HTMLElement {
+    return screen.getByText(/Zapatilla running/).parentElement as HTMLElement;
+  }
+
+  it("sin campos nuevos pinta precio × cantidad como antes", () => {
+    render(<BloqueCarrito datos={baseDatos} onPagar={vi.fn()} onVerCarrito={vi.fn()} />);
+
+    const fila = filaDeLaLinea();
+    expect(within(fila).getByText("S/ 300.00")).toBeTruthy();
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+  });
+
+  it("con precio final y regular pinta el final por línea, el regular tachado y el ahorro", () => {
+    const datos: DatosCarritoBloque = {
+      ...baseDatos,
+      lineas: [{ ...baseDatos.lineas[0], precio_regular: 150, precio_final: 120, ahorro_pct: 20 }],
+      total: 240,
+    };
+    render(<BloqueCarrito datos={datos} onPagar={vi.fn()} onVerCarrito={vi.fn()} />);
+
+    const fila = filaDeLaLinea();
+    expect(within(fila).getByText("S/ 240.00")).toBeTruthy();
+    expect(fila.querySelector("s")?.textContent).toBe("S/ 300.00");
+    expect(within(fila).getByText("20% de ahorro")).toBeTruthy();
+  });
+
+  it("sin ahorro_pct conserva el regular tachado y omite el badge", () => {
+    const datos: DatosCarritoBloque = {
+      ...baseDatos,
+      lineas: [{ ...baseDatos.lineas[0], precio_regular: 150, precio_final: 120 }],
+      total: 240,
+    };
+    render(<BloqueCarrito datos={datos} onPagar={vi.fn()} onVerCarrito={vi.fn()} />);
+
+    const fila = filaDeLaLinea();
+    expect(fila.querySelector("s")?.textContent).toBe("S/ 300.00");
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+  });
+
+  it("con la oferta vencida pinta solo el precio final", () => {
+    const datos: DatosCarritoBloque = {
+      ...baseDatos,
+      lineas: [
+        {
+          ...baseDatos.lineas[0],
+          cantidad: 1,
+          precio_regular: 150,
+          precio_final: 120,
+          ahorro_pct: 20,
+          oferta_hasta: "2020-01-01T00:00:00Z",
+        },
+      ],
+      subtotal: 150,
+      total: 120,
+    };
+    render(<BloqueCarrito datos={datos} onPagar={vi.fn()} onVerCarrito={vi.fn()} />);
+
+    const fila = filaDeLaLinea();
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).queryByText(/^Hasta el/)).toBeNull();
+    expect(within(fila).getByText("S/ 120.00")).toBeTruthy();
   });
 });

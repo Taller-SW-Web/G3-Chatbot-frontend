@@ -1,18 +1,12 @@
 import { AppShell } from "@/shared/ui/shell/AppShell";
-import { OrderHistoryPage } from "@/modules/mod-orders/public";
-import { HistorialDevoluciones, HistorialReclamos } from "@/modules/mod-postventa/public";
 import { AuthGuard } from "@/shared/auth/AuthGuard";
+import { PedidosContent } from "./PedidosContent";
 
 export default function PedidosRoute() {
   return (
     <AppShell initialScreen="pedidos">
       <AuthGuard>
-        <OrderHistoryPage
-          slots={{
-            reembolso: <HistorialDevoluciones />,
-            reclamos: <HistorialReclamos />,
-          }}
-        />
+        <PedidosContent />
       </AuthGuard>
     </AppShell>
   );

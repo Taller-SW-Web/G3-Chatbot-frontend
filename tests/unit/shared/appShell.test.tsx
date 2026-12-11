@@ -6,7 +6,7 @@ import { createElement, type ReactNode } from "react";
 import { AppShell } from "@/shared/ui/shell/AppShell";
 import { useChatStore } from "@/shared/auth/chatStore";
 
-const nav = vi.hoisted(() => ({ push: vi.fn() }));
+const nav = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn() }));
 const api = vi.hoisted(() => ({
   refreshSession: vi.fn(),
   fetchProfile: vi.fn(),
@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   logout: vi.fn(),
 }));
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: nav.push, back: nav.back }) }));
 vi.mock("@/shared/di/container", () => ({ container: { api, stream: {} } }));
 vi.mock("@/modules/mod-cart/application/useCarrito", () => ({ useCarrito: vi.fn() }));
 
@@ -35,6 +35,7 @@ function resetStore() {
   });
   localStorage.clear();
   nav.push.mockClear();
+  nav.back.mockClear();
   api.refreshSession.mockReset();
   api.refreshSession.mockRejectedValue(new Error("sin sesión"));
   api.fetchProfile.mockReset();
@@ -66,7 +67,10 @@ function shell(initialScreen: Parameters<typeof AppShell>[0]["initialScreen"], c
 }
 
 beforeEach(resetStore);
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 // Los chunks del sidebar y del modal se cargan bajo demanda; precalentarlos
 // evita que el timeout del test dependa de la transformación de Vite.
@@ -102,12 +106,56 @@ describe("AppShell", () => {
     expect(screen.queryByText("0")).toBeNull();
   });
 
-  it("en una pantalla interna titula y vuelve al inicio", () => {
+  it("en una pantalla interna sin historial titula y vuelve al padre lógico", () => {
+    vi.spyOn(window.history, "length", "get").mockReturnValue(1);
     montar(shell("carrito"));
 
     expect(screen.getByText("CARRITO")).toBeDefined();
     fireEvent.click(screen.getByLabelText("Volver"));
     expect(nav.push).toHaveBeenCalledWith("/");
+    expect(nav.back).not.toHaveBeenCalled();
+  });
+
+  it("con historial disponible, Volver llama a router.back() y no a push", () => {
+    vi.spyOn(window.history, "length", "get").mockReturnValue(2);
+    vi.spyOn(document, "referrer", "get").mockReturnValue(`${window.location.origin}/pedidos`);
+    montar(shell("pedido"));
+
+    fireEvent.click(screen.getByLabelText("Volver"));
+    expect(nav.back).toHaveBeenCalledTimes(1);
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it("con referrer externo, Volver usa el padre lógico en lugar de router.back()", () => {
+    vi.spyOn(window.history, "length", "get").mockReturnValue(3);
+    vi.spyOn(document, "referrer", "get").mockReturnValue("https://externo.example/link");
+    montar(shell("pedido"));
+
+    fireEvent.click(screen.getByLabelText("Volver"));
+    expect(nav.back).not.toHaveBeenCalled();
+    expect(nav.push).toHaveBeenCalledWith("/pedidos");
+  });
+
+  it.each([
+    ["carrito", "/"],
+    ["checkout", "/carrito"],
+    ["exito", "/pedidos"],
+    ["buscar", "/"],
+    ["pedidos", "/"],
+    ["pedido", "/pedidos"],
+    ["seguimiento", "/pedidos"],
+    ["reclamo", "/pedidos"],
+    ["devolucion", "/pedidos"],
+    ["cuenta", "/"],
+    ["sugerencias", "/cuenta"],
+    ["verificar-correo", "/"],
+  ] as const)("sin historial, Volver desde %s navega a %s", (screen_, padre) => {
+    vi.spyOn(window.history, "length", "get").mockReturnValue(1);
+    montar(shell(screen_));
+
+    fireEvent.click(screen.getByLabelText("Volver"));
+    expect(nav.back).not.toHaveBeenCalled();
+    expect(nav.push).toHaveBeenCalledWith(padre);
   });
 
   it.each([

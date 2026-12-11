@@ -217,4 +217,41 @@ describe("OrderHistoryPage", () => {
     expect(listarPedidos).toHaveBeenLastCalledWith({ page: 2, pageSize: 20 });
     expect(screen.queryByRole("button", { name: "VER MÁS" })).toBeNull();
   });
+
+  it("en tarjetas de pedido abre el chat con el mensaje contextual de RN-CNV-31", async () => {
+    const onPreguntarEnChat = vi.fn();
+    renderPage(<OrderHistoryPage slots={slots()} onPreguntarEnChat={onPreguntarEnChat} />);
+
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00001/i })
+    );
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(
+      "Tengo una consulta sobre mi pedido PED-2026-00001"
+    );
+
+    fireEvent.click(screen.getByText("Finalizados"));
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00002")).toBeDefined());
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00002/i })
+    );
+    expect(onPreguntarEnChat).toHaveBeenLastCalledWith(
+      "Tengo una consulta sobre mi pedido PED-2026-00002"
+    );
+  });
+
+  it("no muestra 'Preguntar en el chat' cuando no recibe callback y lo deshabilita si chatOcupado", async () => {
+    const { unmount } = renderPage();
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    expect(screen.queryByRole("button", { name: /Preguntar en el chat/i })).toBeNull();
+    unmount();
+
+    renderPage(
+      <OrderHistoryPage slots={slots()} onPreguntarEnChat={vi.fn()} chatOcupado />
+    );
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    expect(
+      (screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00001/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+  });
 });
