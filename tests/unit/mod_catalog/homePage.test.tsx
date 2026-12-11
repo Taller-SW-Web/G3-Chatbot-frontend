@@ -368,6 +368,16 @@ describe("HomePage (catálogo + slots)", () => {
     expect(h.agregar).not.toHaveBeenCalled();
   });
 
+  it("muestra la confirmación de agregado como toast fijo visible en el viewport", async () => {
+    montar();
+    fireEvent.click(await screen.findByRole("button", { name: "Elegir talla y color de Zapatilla Volta" }));
+    await agregarDesdeModal();
+
+    const toast = await screen.findByTestId("home-agregado");
+    expect(toast.className).toContain("fixed");
+    expect(toast.textContent).toMatch(/se agregó a tu carrito/i);
+  });
+
   it("muestra esqueleto de carga accesible mientras consulta el catálogo", () => {
     h.buscar.mockImplementation(() => new Promise(() => {}));
     montar();
