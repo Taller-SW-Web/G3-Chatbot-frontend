@@ -8,15 +8,20 @@ import { useChatStore } from "@/shared/auth/chatStore";
 import { container } from "@/shared/di/container";
 import { DireccionForm } from "@/modules/mod-checkout/ui/forms/DireccionForm";
 import { PagoForm } from "@/modules/mod-checkout/ui/forms/PagoForm";
+import { mensajeSinCobertura } from "@/modules/mod-checkout/domain/cobertura";
 import {
   getLastCheckoutDocument,
   rememberLastCheckoutDocument,
 } from "@/modules/mod-checkout/application/lastCheckoutDocument";
-import type { DireccionInput } from "@/modules/mod-checkout/domain/schemas/direccion.schema";
+import type {
+  DireccionEnvioInput,
+  DireccionInput,
+} from "@/modules/mod-checkout/domain/schemas/direccion.schema";
 import type { PagoInput } from "@/modules/mod-checkout/domain/schemas/pago.schema";
 import type { CheckoutSesionData, LineaDesactualizada } from "@/modules/mod-checkout/ports/checkoutPort";
 import { useCarrito } from "@/modules/mod-cart/public";
 import { CotizacionEnvio, useCotizacionEnvio } from "@/modules/mod-shipping/public";
+import { problemCode } from "@/shared/api/httpError";
 import { OtpCelularFlow } from "@/shared/auth/OtpCelularFlow";
 
 type ProblemShape = {
@@ -85,7 +90,10 @@ export function CheckoutPage() {
   const setAccionPendiente = useChatStore((s) => s.setAccionPendiente);
 
   const [paso, setPaso] = useState<1 | 2>(1);
+  // `dir` es la dirección completa (con documento) que habilita el pago;
+  // `dirEnvio` es la parte que cotiza Despacho y se publica antes (RN-CHK-03, 17).
   const [dir, setDir] = useState<DireccionInput | null>(null);
+  const [dirEnvio, setDirEnvio] = useState<DireccionEnvioInput | null>(null);
   const [pago, setPago] = useState<PagoInput | null>(null);
   const [guardarDireccion, setGuardarDireccion] = useState(false);
   // SPEC-04: el backend bloquea el checkout con 403 CELULAR_NO_VERIFICADO (modo legado).
@@ -136,13 +144,17 @@ export function CheckoutPage() {
   const total = carritoQuery.data?.total ?? 0;
   const totalDisponible = resumenActualizado?.total != null || carritoQuery.data?.total != null;
   // El envío sale de Despacho (SPEC-12); sin cotización no se puede confirmar.
+  // Se cotiza apenas la dirección de envío es válida, aunque falte el documento (RN-CHK-03).
   // Se recotiza si cambia el contenido del carrito (SPEC-12 Req. 5 · Scenario: El carrito cambia después de cotizar).
   const { cotizacion, cotizando, error: errorCotizacion, reintentar } = useCotizacionEnvio(
-    dir,
+    dirEnvio,
     carritoQuery.data?.lineas,
   );
   const envio = cotizacion?.costoEnvio ?? 0;
   const totalEstimado = resumenActualizado?.total ?? total + envio;
+  // RN-CHK-06: sin cobertura se avisa y se bloquea el pago; no es un error genérico.
+  const sinCobertura =
+    problemCode(errorCotizacion) === "SIN_COBERTURA" || cotizacion?.coberturaDisponible === false;
 
   // Importes calculados y confirmados por el backend en la sesión de checkout
   const totalServidor = checkoutSesion?.total ?? totalEstimado;
@@ -181,7 +193,7 @@ export function CheckoutPage() {
   const tiempoFormateado = `${String(minutos).padStart(2, "0")}:${String(segundos).padStart(2, "0")}`;
 
   async function confirmarDireccion() {
-    if (!dir) return;
+    if (!dir || sinCobertura) return;
     setCreandoCheckout(true);
     setErrorPago(null);
     setContactoNoVerificado(false);
@@ -344,7 +356,7 @@ export function CheckoutPage() {
         plazoEstimadoDias,
       } as never);
 
-      router.push("/exito");
+      router.push(`/exito?pedidoId=${encodeURIComponent(orderId)}`);
     } catch (err: unknown) {
       const errorAxios = err as AxiosError<ProblemShape>;
       const status = errorAxios?.response?.status;
@@ -488,6 +500,7 @@ export function CheckoutPage() {
           )}
           <DireccionForm
             onValid={setDir}
+            onDireccionValid={setDirEnvio}
             guardarDireccion={guardarDireccion}
             onGuardarChange={setGuardarDireccion}
             summary={checkoutSesion?.summary}
@@ -495,23 +508,39 @@ export function CheckoutPage() {
             documentoPrevio={documentoPrevio}
             avisoDireccion={avisoDireccion}
           />
-          <CotizacionEnvio
-            cotizacion={cotizacion}
-            cotizando={cotizando}
-            error={errorCotizacion}
-            onReintentar={reintentar}
-          />
+          {sinCobertura ? (
+            <p
+              role="alert"
+              data-testid="aviso-sin-cobertura"
+              className="rounded-md bg-warning-background text-warning-default p-2 text-[12px] font-medium"
+            >
+              {mensajeSinCobertura(dirEnvio?.distrito)}
+            </p>
+          ) : (
+            <CotizacionEnvio
+              cotizacion={cotizacion}
+              cotizando={cotizando}
+              error={errorCotizacion}
+              onReintentar={reintentar}
+            />
+          )}
           <p className="text-[12px] text-text-secondary">
             El documento del comprobante puede ser distinto al de tu cuenta.
           </p>
           <button
             onClick={confirmarDireccion}
-            disabled={!dir || !cotizacion || !totalDisponible || creandoCheckout}
+            disabled={!dir || !cotizacion || sinCobertura || !totalDisponible || creandoCheckout}
             className="wf-btn py-3.5 text-sm font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover disabled:opacity-45"
           >
             {creandoCheckout ? "Confirmando resumen…" : totalDisponible ? `Continuar al pago · S/ ${totalEstimado.toFixed(2)}` : carritoQuery.isError ? "Continuar al pago · Total no disponible" : "Continuar al pago · Calculando total…"}
           </button>
-          {!dir && <p className="text-[12px] text-text-secondary">Completa la dirección y el documento para continuar.</p>}
+          {!dir && (
+            <p className="text-[12px] text-text-secondary">
+              {dirEnvio
+                ? "Completa el documento del comprobante para continuar."
+                : "Completa la dirección y el documento para continuar."}
+            </p>
+          )}
         </>
       ) : (
         <>
