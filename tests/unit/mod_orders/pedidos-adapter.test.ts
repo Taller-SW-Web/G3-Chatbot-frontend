@@ -121,4 +121,36 @@ describe("pedidosApi", () => {
       timeout: 60000,
     });
   });
+
+  it("reenvía desde y hasta en YYYY-MM-DD sin transformación (RN-SGT-15)", async () => {
+    peticiones.get.mockResolvedValueOnce({ data: { items: [], total: 0, page: 1, pageSize: 20 } });
+
+    await pedidosApi.listarPedidos({
+      page: 1,
+      pageSize: 20,
+      desde: "2026-01-01",
+      hasta: "2026-12-31",
+    });
+
+    expect(peticiones.get).toHaveBeenCalledWith("/pedidos", {
+      params: {
+        page: 1,
+        pageSize: 20,
+        desde: "2026-01-01",
+        hasta: "2026-12-31",
+      },
+      timeout: 60000,
+    });
+  });
+
+  it("omite el límite de fecha que no se envía", async () => {
+    peticiones.get.mockResolvedValueOnce({ data: { items: [], total: 0, page: 1, pageSize: 20 } });
+
+    await pedidosApi.listarPedidos({ page: 1, pageSize: 20, desde: "2026-01-01" });
+
+    expect(peticiones.get).toHaveBeenCalledWith("/pedidos", {
+      params: { page: 1, pageSize: 20, desde: "2026-01-01" },
+      timeout: 60000,
+    });
+  });
 });
