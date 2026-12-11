@@ -130,3 +130,79 @@ it("prellena documento y dirección desde checkout.summary (SPEC-12 :89-91, :104
   expect((screen.getByLabelText("Número de documento") as HTMLInputElement).value).toBe("72458912");
   expect(screen.getByTestId("aviso-direccion-guardada")).toBeDefined();
 });
+
+it("no muestra errores de validación al montar vacío ni tras pulsar Cambiar antes de interactuar (#248)", () => {
+  render(
+    <DireccionForm
+      onValid={vi.fn()}
+      direccionesGuardadas={[
+        {
+          id: "dir-1",
+          destinatario: "Carlos Ramos",
+          direccion: "Av. Larco 1234",
+          distrito: "Miraflores",
+          referencia: "Frente al parque",
+          predeterminada: true,
+        },
+      ]}
+    />
+  );
+
+  expect(screen.queryByText("Dirección exacta requerida")).toBeNull();
+  expect(screen.queryByText("Elige distrito")).toBeNull();
+  expect(screen.queryByText("El DNI tiene 8 dígitos")).toBeNull();
+  expect(screen.queryByText("Requerido")).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "Cambiar" }));
+  expect((screen.getByLabelText("Dirección exacta") as HTMLInputElement).value).toBe("");
+  expect(screen.queryByText("Dirección exacta requerida")).toBeNull();
+  expect(screen.queryByText("Elige distrito")).toBeNull();
+});
+
+it("permite elegir entre varias direcciones guardadas y mantiene los campos editables (#248)", async () => {
+  const direcciones = [
+    {
+      id: "dir-casa",
+      etiqueta: "Casa",
+      destinatario: "Ana Pérez",
+      direccion: "Calle Los Pinos 456",
+      distrito: "San Isidro",
+      referencia: "Edificio azul",
+      predeterminada: false,
+    },
+    {
+      id: "dir-oficina",
+      etiqueta: "Oficina",
+      destinatario: "Ana Pérez",
+      direccion: "Av. Pardo 789",
+      distrito: "Miraflores",
+      referencia: "Piso 4",
+      predeterminada: true,
+    },
+  ];
+  render(
+    <DireccionForm
+      onValid={vi.fn()}
+      direccionesGuardadas={direcciones}
+      documentoPrevio={{ tipo: "DNI", numero: "72458912" }}
+    />
+  );
+
+  // Predeterminada seleccionada inicialmente
+  expect((screen.getByLabelText("Dirección exacta") as HTMLInputElement).value).toBe("Av. Pardo 789");
+  expect((screen.getByLabelText("Distrito de entrega") as HTMLSelectElement).value).toBe("Miraflores");
+  expect((screen.getByLabelText("Número de documento") as HTMLInputElement).value).toBe("72458912");
+
+  const selector = screen.getByLabelText("Elegir dirección guardada") as HTMLSelectElement;
+  expect(selector.value).toBe("dir-oficina");
+
+  fireEvent.change(selector, { target: { value: "dir-casa" } });
+  await waitFor(() => {
+    expect((screen.getByLabelText("Dirección exacta") as HTMLInputElement).value).toBe("Calle Los Pinos 456");
+    expect((screen.getByLabelText("Distrito de entrega") as HTMLSelectElement).value).toBe("San Isidro");
+  });
+
+  // Sigue siendo editable
+  fireEvent.change(screen.getByLabelText("Dirección exacta"), { target: { value: "Calle Los Pinos 999" } });
+  expect((screen.getByLabelText("Dirección exacta") as HTMLInputElement).value).toBe("Calle Los Pinos 999");
+});

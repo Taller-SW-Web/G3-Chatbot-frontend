@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 import { createElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { CheckoutPage } from "@/modules/mod-checkout/ui/CheckoutPage";
+import { clearLastCheckoutDocument } from "@/modules/mod-checkout/application/lastCheckoutDocument";
 import { useChatStore } from "@/shared/auth/chatStore";
 
 const navMock = vi.hoisted(() => ({
@@ -20,6 +21,7 @@ vi.mock("next/navigation", () => ({
 
 const mockApi = {
   listarCarrito: vi.fn(),
+  listarDireccionesGuardadas: vi.fn(),
   iniciarCheckout: vi.fn(),
   pagarCheckout: vi.fn(),
   // SPEC-12: la dirección se cotiza contra Despacho antes de confirmar.
@@ -38,6 +40,7 @@ vi.mock("@/shared/di/container", () => ({
       cotizarEnvio: (...args: unknown[]) => mockApi.cotizarEnvio(...args),
     },
     checkout: {
+      listarDireccionesGuardadas: (...args: unknown[]) => mockApi.listarDireccionesGuardadas(...args),
       iniciarCheckout: (...args: unknown[]) => mockApi.iniciarCheckout(...args),
       pagarCheckout: (...args: unknown[]) => mockApi.pagarCheckout(...args),
     },
@@ -80,6 +83,9 @@ function resetStore() {
 
   navMock.push.mockClear();
   navMock.replace.mockClear();
+  clearLastCheckoutDocument();
+  mockApi.listarDireccionesGuardadas.mockReset();
+  mockApi.listarDireccionesGuardadas.mockResolvedValue([]);
   mockApi.iniciarCheckout.mockReset();
   mockApi.listarCarrito.mockReset();
   mockApi.listarCarrito.mockResolvedValue({
@@ -744,5 +750,66 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
 
     expect(await screen.findByRole("button", { name: /Continuar al pago/i })).toBeDefined();
     expect(screen.getByText("Paso 1 de 2")).toBeDefined();
+  });
+
+  it("prellena la dirección guardada desde GET /direcciones y el último documento en la segunda compra (#248)", async () => {
+    mockApi.iniciarCheckout.mockResolvedValueOnce({
+      id: "chk-uuid-1ra",
+      cartId: "cart-uuid-1",
+      status: "PENDING_PAYMENT",
+      total: 132.5,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      intentosRestantes: 3,
+      summary: {},
+    });
+
+    const first = renderCheckout();
+    llenarDireccionValida();
+    const btn1 = screen.getByRole("button", { name: /Continuar al pago/i });
+    await waitFor(() => expect(btn1.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(btn1);
+    await screen.findByText("Paso 2 de 2");
+    first.unmount();
+
+    // Segunda compra: el backend devuelve la dirección guardada
+    mockApi.listarDireccionesGuardadas.mockResolvedValueOnce([
+      {
+        id: "dir-saved-1",
+        etiqueta: "Casa",
+        destinatario: "Diego Comprador",
+        direccion: "Av. Larco 1234, dpto. 502",
+        distrito: "Miraflores",
+        referencia: "Frente al parque",
+        predeterminada: true,
+      },
+    ]);
+
+    renderCheckout();
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("Dirección exacta") as HTMLInputElement).value).toBe(
+        "Av. Larco 1234, dpto. 502"
+      );
+      expect((screen.getByLabelText("Distrito de entrega") as HTMLSelectElement).value).toBe("Miraflores");
+      expect((screen.getByLabelText("Número de documento") as HTMLInputElement).value).toBe("12345678");
+    });
+    expect(screen.getByTestId("aviso-direccion-guardada")).toBeDefined();
+    expect(screen.queryByText("Dirección exacta requerida")).toBeNull();
+    expect(screen.queryByText("El DNI tiene 8 dígitos")).toBeNull();
+  });
+
+  it("mantiene el formulario vacío sin bloquear la compra si falla GET /direcciones (#248)", async () => {
+    mockApi.listarDireccionesGuardadas.mockRejectedValueOnce(new Error("Seguridad 503"));
+
+    renderCheckout();
+
+    expect(await screen.findByText("Continuar al pago · S/ 120.00")).toBeDefined();
+    expect((screen.getByLabelText("Dirección exacta") as HTMLInputElement).value).toBe("");
+    expect(screen.queryByTestId("aviso-direccion-guardada")).toBeNull();
+    expect(screen.queryByText("Dirección exacta requerida")).toBeNull();
+
+    llenarDireccionValida();
+    const btn = screen.getByRole("button", { name: /Continuar al pago/i });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(false));
   });
 });
