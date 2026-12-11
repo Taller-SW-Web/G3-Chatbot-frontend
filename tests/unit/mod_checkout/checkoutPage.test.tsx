@@ -194,6 +194,32 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
     expect(screen.getByText("S/ 201.50")).toBeDefined();
   });
 
+  it("muestra el cupón aplicado en solo lectura con enlace Cambiar (SPEC-13 Req. 6)", async () => {
+    mockApi.listarCarrito.mockResolvedValueOnce({
+      lineas: [{ item_id: "linea-1", sku: "SKU-ZAP-1", nombre: "Zapatilla Runner", cantidad: 1, precio: 229, disponible: true }],
+      subtotal: 229,
+      descuentos: [{ nombre: "Cupón RUN10", monto: 30 }],
+      total: 199,
+      avisos: [],
+    });
+    renderCheckout();
+
+    const cupon = await screen.findByTestId("cupon-checkout");
+    expect(cupon.textContent).toContain("RUN10");
+    expect(cupon.textContent).toContain("-S/ 30.00");
+    const cambiar = screen.getByRole("link", { name: "Cambiar" });
+    expect(cambiar.getAttribute("href")).toBe("/carrito");
+    // No hay campo ni acción para aplicar/quitar el cupón desde el checkout.
+    expect(screen.queryByRole("textbox", { name: /cupón/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /aplicar cupón/i })).toBeNull();
+  });
+
+  it("no muestra el bloque de cupón cuando el carrito no trae uno aplicado", async () => {
+    renderCheckout();
+    await screen.findByText("Continuar al pago · S/ 120.00");
+    expect(screen.queryByTestId("cupon-checkout")).toBeNull();
+  });
+
   it("desactiva el avance y descarta la cotización si la dirección deja de ser válida", async () => {
     renderCheckout();
     llenarDireccionValida();
