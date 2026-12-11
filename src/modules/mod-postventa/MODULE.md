@@ -28,6 +28,17 @@ Los bloques de postventa se adaptan al `datos` del delta M5: `respuestaVisibleCl
 
 El CSAT se muestra dentro de `/pedido` como slot inyectado; no registra una ruta propia.
 
+Acceso a "Crear reclamo" (frontend#254): `HistorialReclamos` muestra el botón cuando
+la composición inyecta `onPreguntarEnChat`. Abre una conversación nueva con
+"Quiero hacer un reclamo": como el reclamo siempre va ligado a un pedido (RN-RCL-01),
+el asistente pide cuál (SPEC-19 Req. 1, escenario "Falta el pedido") y abre el
+formulario prellenado. `/reclamo` sin `pedidoId` remite a Mis pedidos.
+
+El `nav` del manifiesto no lo pinta ningún componente; el acceso desde el menú es
+"Mis reclamos" de `SesionIndicator` → esta pestaña. Renderizar o retirar los `nav`
+de todos los manifiestos es una decisión `cross-modulo` sobre `shared/` que sigue
+abierta en #254; este PR no la adelanta.
+
 ## Endpoints
 
 `POST /evidencias`, `POST /devoluciones`, `GET /devoluciones`, `GET /devoluciones/{devolucionId}`, `POST /reclamos`, `GET /reclamos`, `GET /reclamos/{codigoSeguimiento}`, `POST /pedidos/{pedidoId}/csat`.

@@ -63,7 +63,13 @@ export type BloqueDetalle = BloqueBase & {
 /** Missing attributes the backend asks for before it can add a variant to the cart. */
 export type BloqueSelectorVariante = BloqueBase & {
   tipo: "SELECTOR_VARIANTE";
-  datos: { product_id: string; faltantes: string[]; seleccion?: Record<string, string> };
+  datos: {
+    product_id: string;
+    name?: string | null;
+    image?: string | null;
+    faltantes: string[];
+    seleccion?: Record<string, string>;
+  };
 };
 
 /** Form request; the backend sends the form kind and, for OTP, the masked phone. */

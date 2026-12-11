@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshIcon, FileAlertIcon } from "@/shared/ui/icons";
+import { RefreshIcon, FileAlertIcon, PlusIcon } from "@/shared/ui/icons";
 import { ListaDevoluciones } from "@/modules/mod-postventa/ui/blocks/ListaDevoluciones";
 import { ListaReclamos } from "@/modules/mod-postventa/ui/blocks/ListaReclamos";
 import { container } from "@/shared/di/container";
@@ -57,7 +57,17 @@ export function humanizarEstado(estado: string): string {
 }
 
 /** Pestaña Reembolso/Cambio del historial de pedidos (SPEC-22). */
-export function HistorialDevoluciones() {
+export function HistorialDevoluciones({
+  onPreguntarEnChat,
+  onConsultarAsistente,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre la solicitud (RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva con acción directa desde el estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const devoluciones = useQuery({
     queryKey: ["devoluciones", "historial"],
@@ -102,29 +112,49 @@ export function HistorialDevoluciones() {
           </div>
           <button
             type="button"
-            onClick={() => router.push("/")}
-            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+            disabled={chatOcupado}
+            onClick={() =>
+              onConsultarAsistente ? onConsultarAsistente("MIS_DEVOLUCIONES") : router.push("/")
+            }
+            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             CONSULTAR CON EL ASISTENTE
           </button>
         </div>
       )}
-      <ListaDevoluciones devoluciones={(devoluciones.data?.items ?? []).map((d) => ({
-        devolucionId: d.devolucionId,
-        pedidoId: d.pedidoId,
-        tipo: d.tipo,
-        estado: d.estado,
-        estadoEtiqueta: humanizarEstado(d.estado),
-        motivo: d.motivo,
-        fecha: formatDate(d.fechaRegistro),
-        estadoReembolso: d.estadoReembolso ?? undefined,
-      }))} />
+      <ListaDevoluciones
+        devoluciones={(devoluciones.data?.items ?? []).map((d) => ({
+          devolucionId: d.devolucionId,
+          pedidoId: d.pedidoId,
+          tipo: d.tipo,
+          estado: d.estado,
+          estadoEtiqueta: humanizarEstado(d.estado),
+          motivo: d.motivo,
+          fecha: formatDate(d.fechaRegistro),
+          estadoReembolso: d.estadoReembolso ?? undefined,
+        }))}
+        onPreguntarEnChat={onPreguntarEnChat}
+        chatOcupado={chatOcupado}
+      />
     </div>
   );
 }
 
+/** Primer mensaje del chat al crear un reclamo desde la pestaña Reclamos. */
+export const MENSAJE_CREAR_RECLAMO = "Quiero hacer un reclamo";
+
 /** Pestaña Reclamos del historial de pedidos (SPEC-20). */
-export function HistorialReclamos() {
+export function HistorialReclamos({
+  onPreguntarEnChat,
+  onConsultarAsistente,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre el reclamo (RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva con acción directa desde el estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const reclamos = useQuery({
     queryKey: ["reclamos", "historial"],
@@ -134,6 +164,20 @@ export function HistorialReclamos() {
 
   return (
     <div className="flex flex-col gap-3">
+      {onPreguntarEnChat && (
+        // frontend#254: acceso visible para crear un reclamo. El reclamo siempre va
+        // ligado a un pedido (RN-RCL-01): el asistente pide cuál ("Falta el pedido",
+        // SPEC-19 Req. 1) y abre el formulario prellenado.
+        <button
+          type="button"
+          disabled={chatOcupado}
+          onClick={() => onPreguntarEnChat(MENSAJE_CREAR_RECLAMO)}
+          className="wf-btn w-full py-2.5 px-3 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <PlusIcon size={16} className="shrink-0" />
+          CREAR RECLAMO
+        </button>
+      )}
       {reclamos.isLoading && (
         <div role="status" aria-label="Cargando reclamos" className="flex flex-col gap-3 screen-enter">
           <p className="sr-only">Cargando reclamos…</p>
@@ -169,23 +213,30 @@ export function HistorialReclamos() {
           </div>
           <button
             type="button"
-            onClick={() => router.push("/")}
-            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+            disabled={chatOcupado}
+            onClick={() =>
+              onConsultarAsistente ? onConsultarAsistente("MIS_RECLAMOS") : router.push("/")
+            }
+            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             CONSULTAR CON EL ASISTENTE
           </button>
         </div>
       )}
-      <ListaReclamos reclamos={(reclamos.data?.items ?? []).map((r) => ({
-        codigoSeguimiento: r.codigoSeguimiento,
-        fecha: formatDate(r.fechaRegistro),
-        pedidoId: r.pedidoId,
-        tipo: r.tipo,
-        motivo: r.motivo,
-        estado: r.estado,
-        estadoEtiqueta: humanizarEstado(r.estado),
-        fechaLimiteSLA: r.fechaLimiteSLA ? formatDate(r.fechaLimiteSLA) : null,
-      }))} />
+      <ListaReclamos
+        reclamos={(reclamos.data?.items ?? []).map((r) => ({
+          codigoSeguimiento: r.codigoSeguimiento,
+          fecha: formatDate(r.fechaRegistro),
+          pedidoId: r.pedidoId,
+          tipo: r.tipo,
+          motivo: r.motivo,
+          estado: r.estado,
+          estadoEtiqueta: humanizarEstado(r.estado),
+          fechaLimiteSLA: r.fechaLimiteSLA ? formatDate(r.fechaLimiteSLA) : null,
+        }))}
+        onPreguntarEnChat={onPreguntarEnChat}
+        chatOcupado={chatOcupado}
+      />
     </div>
   );
 }
