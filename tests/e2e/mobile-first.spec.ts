@@ -202,13 +202,18 @@ for (const viewport of viewports) {
         await swipe(page, "[data-testid='sidebar-drawer']", -260);
         await expect(drawer).toBeHidden();
 
-        // Carrusel de productos del chat: scroll táctil horizontal.
+        // Carrusel de productos del chat: scroll táctil horizontal. Con el shell
+        // a pantalla completa, a 820 px las 3 tarjetas cross-sell caben y no hay
+        // scroll que probar; en móvil sí desbordan.
         await page.goto(`/chat/${conversationId}`);
         const grupo = page.getByRole("group", { name: "Completa tu equipo" });
         await expect(grupo).toBeVisible();
-        const antes = await grupo.evaluate((el) => el.scrollLeft);
-        await swipe(page, "[role='group'][aria-label='Completa tu equipo']", -220);
-        await expect.poll(() => grupo.evaluate((el) => el.scrollLeft)).toBeGreaterThan(antes);
+        const desborda = await grupo.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+        if (desborda) {
+          const antes = await grupo.evaluate((el) => el.scrollLeft);
+          await swipe(page, "[role='group'][aria-label='Completa tu equipo']", -220);
+          await expect.poll(() => grupo.evaluate((el) => el.scrollLeft)).toBeGreaterThan(antes);
+        }
       });
     }
 
