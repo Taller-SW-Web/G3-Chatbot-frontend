@@ -24,6 +24,7 @@ import { CartDiscounts } from "@/modules/mod-cart/ui/CartDiscounts";
 import { PriceTag } from "@/modules/mod-catalog/public";
 import { parseAmount } from "@/modules/mod-catalog/public";
 import { parseCartDiscounts } from "@/modules/mod-cart/domain/utils/cartDiscounts";
+import { desglosePrecioLinea } from "@/modules/mod-cart/domain/utils/precioLinea";
 import { sanitize } from "@/shared/security/sanitize";
 
 function CarritoVacio() {
@@ -309,10 +310,8 @@ export function CartPage({
           </div>
         )}
         {lineas.map((it) => {
-          // Precio efectivo de la línea; sin campos nuevos cae al `precio` de siempre.
-          const precioFinal = parseAmount(it.precio_final ?? it.precio);
-          const precioRegular = parseAmount(it.precio_regular);
-          const esOferta = precioFinal != null && precioRegular != null && precioFinal < precioRegular;
+          // Mismo criterio que el bloque CARRITO del chat; sin campos nuevos cae a `precio`.
+          const { precioFinal, precioRegular, ahorroPct, esOferta } = desglosePrecioLinea(it);
           return (
             <div
               key={it.item_id}
@@ -332,7 +331,7 @@ export function CartPage({
                         price={precioFinal}
                         regularPrice={esOferta ? precioRegular : undefined}
                         offerPrice={esOferta ? precioFinal : undefined}
-                        savingsPct={esOferta ? it.ahorro_pct ?? undefined : undefined}
+                        savingsPct={esOferta ? ahorroPct ?? undefined : undefined}
                         offerValidUntil={esOferta ? it.oferta_hasta ?? undefined : undefined}
                       />
                     </div>
