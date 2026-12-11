@@ -19,7 +19,8 @@ describe("carrito: mensajes por code (nunca por texto libre)", () => {
   it("cubre los códigos del contrato y un genérico", () => {
     expect(mensajeCarrito("SKU_AGOTADO")).toMatch(/agot/i);
     expect(mensajeCarrito("CONFLICTO")).toMatch(/cambió/i);
-    expect(mensajeCarrito("LINEA_NO_ENCONTRADA")).toMatch(/línea/i);
+    expect(mensajeCarrito("LINEA_NO_ENCONTRADA")).toMatch(/producto/i);
+    expect(mensajeCarrito("LINEA_NO_ENCONTRADA")).not.toMatch(/línea/i);
     expect(mensajeCarrito("VARIANTE_REQUERIDA")).toMatch(/talla/i);
     expect(mensajeCarrito("RECURSO_NO_ENCONTRADO")).toMatch(/conversación/i);
     expect(mensajeCarrito(null)).toMatch(/intenta/i);

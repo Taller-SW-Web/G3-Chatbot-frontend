@@ -139,6 +139,7 @@ describe("CartPage: mutaciones del carrito anónimo (SPEC-11)", () => {
   it("sin prop, quitar y deshacer usan la misma conversación", async () => {
     renderCart();
     fireEvent.click(screen.getByRole("button", { name: /Quitar Zapatilla/i }));
+    expect(await screen.findByText("Producto eliminado.")).toBeDefined();
     await waitFor(() =>
       expect(h.quitar).toHaveBeenCalledWith(expect.anything(), {
         itemId: "l1",
@@ -153,6 +154,54 @@ describe("CartPage: mutaciones del carrito anónimo (SPEC-11)", () => {
         conversacionId: h.CONV_STORE,
       })
     );
+  });
+
+  it("al llegar a 10 el '+' se ve inactivo y anuncia el tope sin mutar", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [{ ...h.CARRITO.lineas[0], cantidad: 10 }],
+      subtotal: 1000,
+      total: 1000,
+    };
+    renderCart();
+
+    const btn = screen.getByRole("button", { name: /Aumentar cantidad de Zapatilla/i });
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
+    expect(btn.getAttribute("aria-describedby")).toBe("ayuda-maximo-unidades");
+    expect(btn.className).toContain("cursor-not-allowed");
+    expect(btn.className).toContain("border-text-disabled");
+    expect(btn.className).toContain("text-text-secondary");
+    expect(btn.className).not.toContain("disabled:opacity-60");
+
+    const aviso = screen.getByTestId("aviso-tope");
+    expect(aviso.getAttribute("role")).toBe("status");
+    expect(aviso.getAttribute("aria-live")).toBe("polite");
+    expect(aviso.textContent).toBe("El máximo por producto es 10 unidades.");
+
+    fireEvent.click(btn);
+
+    expect(aviso.textContent).toBe("Máximo 10 unidades por producto.");
+    expect(h.actualizar).not.toHaveBeenCalled();
+  });
+
+  it("no muestra textos visibles con 'línea' en el carrito", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [
+        { ...h.CARRITO.lineas[0] },
+        {
+          ...h.CARRITO.lineas[0],
+          item_id: "l2",
+          sku: "SKU-2",
+          nombre: "Medias",
+          disponible: false,
+          nota: "Agotado",
+        },
+      ],
+    };
+    renderCart();
+
+    expect(screen.getByTestId("cart-page").textContent).not.toMatch(/línea/i);
   });
 
   it("con prop, la prop tiene prioridad sobre la conversación del store", async () => {
@@ -607,7 +656,7 @@ describe("CartPage: ir a pagar sin celular verificado", () => {
     const btn = screen.getByTestId("btn-ir-a-pagar") as HTMLButtonElement;
     expect(btn.disabled).toBe(false);
     expect(screen.getByText("Ya no disponible")).toBeDefined();
-    expect(screen.getByText("Las líneas no disponibles quedan excluidas del pago.")).toBeDefined();
+    expect(screen.getByText("Los productos no disponibles quedan excluidos del pago.")).toBeDefined();
 
     fireEvent.click(btn);
     expect(h.push).toHaveBeenCalledWith("/checkout");

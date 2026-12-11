@@ -71,6 +71,7 @@ export function CartPage({
   const [codigoCupon, setCodigoCupon] = useState("");
   const [avisoCupon, setAvisoCupon] = useState<string | null>(null);
   const [reemplazo, setReemplazo] = useState<{ codigo: string; actual: string } | null>(null);
+  const [avisoTope, setAvisoTope] = useState(false);
 
   const carrito: CarritoBackend | undefined = carritoQuery.data;
 
@@ -96,6 +97,7 @@ export function CartPage({
       actualizarCantidadCarritoUseCase(container.carrito, { ...input, conversacionId: conv }),
     onSuccess: (data) => {
       setDeshacer(null);
+      setAvisoTope(false);
       // La respuesta del PATCH ya trae el carrito recalculado: se usa de inmediato.
       queryClient.setQueryData(queryKey, data);
       invalidar();
@@ -110,6 +112,7 @@ export function CartPage({
       })),
     onSuccess: ({ borrada }) => {
       setDeshacer({ sku: borrada.sku, cantidad: borrada.cantidad, nombre: borrada.nombre });
+      setAvisoTope(false);
       invalidar();
     },
   });
@@ -312,6 +315,11 @@ export function CartPage({
         {lineas.map((it) => {
           // Mismo criterio que el bloque CARRITO del chat; sin campos nuevos cae a `precio`.
           const { precioFinal, precioRegular, ahorroPct, esOferta } = desglosePrecioLinea(it);
+          const enTope = it.cantidad >= 10;
+          // El "+" sigue siendo focusable en el tope (`aria-disabled`) para poder
+          // explicar el límite al intentar pulsarlo; `disabled` nativo solo cuando
+          // la mutación está en curso o el producto no está disponible.
+          const bloqueado = pendientes || !it.disponible || enTope;
           return (
             <div
               key={it.item_id}
@@ -357,6 +365,7 @@ export function CartPage({
                     aria-label={`Disminuir cantidad de ${it.nombre}`}
                     disabled={pendientes}
                     onClick={() => {
+                      setAvisoTope(false);
                       if (it.cantidad <= 1) {
                         quitar.mutate({ itemId: it.item_id, sku: it.sku, cantidad: it.cantidad, nombre: it.nombre });
                       } else {
@@ -371,10 +380,24 @@ export function CartPage({
                     {it.cantidad}
                   </span>
                   <button
+                    type="button"
                     aria-label={`Aumentar cantidad de ${it.nombre}`}
-                    disabled={pendientes || !it.disponible || it.cantidad >= 10}
-                    onClick={() => cambiarCantidad.mutate({ itemId: it.item_id, cantidad: Math.min(10, it.cantidad + 1) })}
-                    className="w-7 h-7 wf-btn flex items-center justify-center bg-surface-cloud border border-border-default disabled:opacity-60"
+                    aria-disabled={bloqueado ? "true" : undefined}
+                    aria-describedby={enTope ? "ayuda-maximo-unidades" : undefined}
+                    disabled={pendientes || !it.disponible}
+                    onClick={() => {
+                      if (enTope) {
+                        setAvisoTope(true);
+                        return;
+                      }
+                      setAvisoTope(false);
+                      cambiarCantidad.mutate({ itemId: it.item_id, cantidad: Math.min(10, it.cantidad + 1) });
+                    }}
+                    className={`w-7 h-7 wf-btn flex items-center justify-center border ${
+                      bloqueado
+                        ? "bg-surface-cloud-subtle border-text-disabled text-text-secondary cursor-not-allowed"
+                        : "bg-surface-cloud border-border-default text-text-primary"
+                    }`}
                   >
                     <PlusIcon size={16} />
                   </button>
@@ -502,7 +525,7 @@ export function CartPage({
         )}
         {deshacer && (
           <div className="toast-in rounded-md bg-surface-ink text-text-inverse px-3 py-2.5 flex items-center justify-between text-[13px] shadow-lg" role="status">
-            <span>Línea eliminada.</span>
+            <span>Producto eliminado.</span>
             <button
               onClick={() => reagregar.mutate({ sku: deshacer.sku, cantidad: Math.min(10, deshacer.cantidad) })}
               className="font-bold underline"
@@ -522,7 +545,15 @@ export function CartPage({
             No pudimos calcular promociones en este momento. El checkout queda bloqueado hasta calcular promociones.
           </p>
         )}
-        <p className="text-[12px] text-text-secondary">El máximo por producto es 10 unidades.</p>
+        <p
+          id="ayuda-maximo-unidades"
+          role="status"
+          aria-live="polite"
+          data-testid="aviso-tope"
+          className="text-[13px] font-medium text-text-secondary"
+        >
+          {avisoTope ? "Máximo 10 unidades por producto." : "El máximo por producto es 10 unidades."}
+        </p>
       </div>
       <div className="border-t border-border-default p-4 flex flex-col gap-2 bg-white sticky bottom-0">
         <div className="flex justify-between items-center text-sm">
@@ -550,7 +581,7 @@ export function CartPage({
         )}
         {puedePagar && lineas.some((l) => !l.disponible) && (
           <p role="status" className="text-[12px] text-text-secondary text-center">
-            Las líneas no disponibles quedan excluidas del pago.
+            Los productos no disponibles quedan excluidos del pago.
           </p>
         )}
       </div>
