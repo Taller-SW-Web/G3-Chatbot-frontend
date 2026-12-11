@@ -7,6 +7,7 @@ import { ListaReclamos } from "@/modules/mod-postventa/ui/blocks/ListaReclamos";
 import {
   HistorialDevoluciones,
   HistorialReclamos,
+  MENSAJE_CREAR_RECLAMO,
   humanizarEstado,
 } from "@/modules/mod-postventa/ui/HistorialPostventa";
 
@@ -166,6 +167,61 @@ describe("HistorialPostventa y bloques", () => {
     expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
     expect(push).toHaveBeenCalledWith("/");
+  });
+
+  it("HistorialReclamos ofrece crear un reclamo abriendo el chat (frontend#254)", async () => {
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const onPreguntarEnChat = vi.fn();
+
+    renderWithClient(<HistorialReclamos onPreguntarEnChat={onPreguntarEnChat} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "CREAR RECLAMO" }));
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(MENSAJE_CREAR_RECLAMO);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("HistorialReclamos muestra Crear reclamo también con reclamos y lo deshabilita mientras abre el chat", async () => {
+    listarReclamos.mockResolvedValueOnce({
+      items: [{ codigoSeguimiento: "REC-2026-0007", fechaRegistro: "2026-11-20T10:00:00Z", pedidoId: "PED-1", tipo: "RECLAMO", motivo: "ATENCION_INADECUADA", estado: "REGISTRADO" }],
+      total: 1, page: 1, pageSize: 20,
+    });
+
+    renderWithClient(<HistorialReclamos onPreguntarEnChat={vi.fn()} chatOcupado />);
+
+    expect(await screen.findByText(/REC-2026-0007/)).toBeDefined();
+    expect((screen.getByRole("button", { name: "CREAR RECLAMO" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("HistorialReclamos deja Crear reclamo accesible por teclado, con foco y ancho móvil", async () => {
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const onPreguntarEnChat = vi.fn();
+
+    renderWithClient(<HistorialReclamos onPreguntarEnChat={onPreguntarEnChat} />);
+
+    const boton = screen.getByRole("button", { name: "CREAR RECLAMO" });
+    // Botón nativo: alcanzable con Tab y activable con Enter/Space; el icono no
+    // contamina el nombre accesible. `w-full` mantiene el área táctil a 320 px.
+    expect(boton.tagName).toBe("BUTTON");
+    expect(boton.getAttribute("type")).toBe("button");
+    expect(boton.className).toContain("w-full");
+    expect(boton.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(boton.tabIndex).toBe(0);
+
+    boton.focus();
+    expect(document.activeElement).toBe(boton);
+    fireEvent.keyDown(boton, { key: "Enter" });
+    fireEvent.keyUp(boton, { key: "Enter" });
+    fireEvent.click(boton);
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(MENSAJE_CREAR_RECLAMO);
+  });
+
+  it("HistorialReclamos no muestra Crear reclamo sin apertura de chat inyectada", async () => {
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+
+    renderWithClient(<HistorialReclamos />);
+
+    await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" });
+    expect(screen.queryByRole("button", { name: "CREAR RECLAMO" })).toBeNull();
   });
 
   it("HistorialReclamos muestra error cuando falla la consulta", async () => {

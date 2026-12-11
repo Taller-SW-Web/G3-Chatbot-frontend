@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshIcon, FileAlertIcon } from "@/shared/ui/icons";
+import { RefreshIcon, FileAlertIcon, PlusIcon } from "@/shared/ui/icons";
 import { ListaDevoluciones } from "@/modules/mod-postventa/ui/blocks/ListaDevoluciones";
 import { ListaReclamos } from "@/modules/mod-postventa/ui/blocks/ListaReclamos";
 import { container } from "@/shared/di/container";
@@ -140,6 +140,9 @@ export function HistorialDevoluciones({
   );
 }
 
+/** Primer mensaje del chat al crear un reclamo desde la pestaña Reclamos. */
+export const MENSAJE_CREAR_RECLAMO = "Quiero hacer un reclamo";
+
 /** Pestaña Reclamos del historial de pedidos (SPEC-20). */
 export function HistorialReclamos({
   onPreguntarEnChat,
@@ -161,6 +164,20 @@ export function HistorialReclamos({
 
   return (
     <div className="flex flex-col gap-3">
+      {onPreguntarEnChat && (
+        // frontend#254: acceso visible para crear un reclamo. El reclamo siempre va
+        // ligado a un pedido (RN-RCL-01): el asistente pide cuál ("Falta el pedido",
+        // SPEC-19 Req. 1) y abre el formulario prellenado.
+        <button
+          type="button"
+          disabled={chatOcupado}
+          onClick={() => onPreguntarEnChat(MENSAJE_CREAR_RECLAMO)}
+          className="wf-btn w-full py-2.5 px-3 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <PlusIcon size={16} className="shrink-0" />
+          CREAR RECLAMO
+        </button>
+      )}
       {reclamos.isLoading && (
         <div role="status" aria-label="Cargando reclamos" className="flex flex-col gap-3 screen-enter">
           <p className="sr-only">Cargando reclamos…</p>
