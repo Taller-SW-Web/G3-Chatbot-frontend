@@ -163,7 +163,7 @@ export function HistorialReclamos({
           type="button"
           disabled={chatOcupado}
           onClick={() => onPreguntarEnChat(MENSAJE_CREAR_RECLAMO)}
-          className="wf-btn py-2.5 px-3 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+          className="wf-btn w-full py-2.5 px-3 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <PlusIcon size={16} className="shrink-0" />
           CREAR RECLAMO

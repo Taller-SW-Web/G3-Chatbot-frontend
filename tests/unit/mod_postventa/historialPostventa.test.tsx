@@ -150,6 +150,29 @@ describe("HistorialPostventa y bloques", () => {
     expect((screen.getByRole("button", { name: "CREAR RECLAMO" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it("HistorialReclamos deja Crear reclamo accesible por teclado, con foco y ancho móvil", async () => {
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const onPreguntarEnChat = vi.fn();
+
+    renderWithClient(<HistorialReclamos onPreguntarEnChat={onPreguntarEnChat} />);
+
+    const boton = screen.getByRole("button", { name: "CREAR RECLAMO" });
+    // Botón nativo: alcanzable con Tab y activable con Enter/Space; el icono no
+    // contamina el nombre accesible. `w-full` mantiene el área táctil a 320 px.
+    expect(boton.tagName).toBe("BUTTON");
+    expect(boton.getAttribute("type")).toBe("button");
+    expect(boton.className).toContain("w-full");
+    expect(boton.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(boton.tabIndex).toBe(0);
+
+    boton.focus();
+    expect(document.activeElement).toBe(boton);
+    fireEvent.keyDown(boton, { key: "Enter" });
+    fireEvent.keyUp(boton, { key: "Enter" });
+    fireEvent.click(boton);
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(MENSAJE_CREAR_RECLAMO);
+  });
+
   it("HistorialReclamos no muestra Crear reclamo sin apertura de chat inyectada", async () => {
     listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
 
