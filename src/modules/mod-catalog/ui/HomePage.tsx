@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpIcon, PhotoIcon } from "@/shared/ui/icons";
@@ -31,6 +31,62 @@ import { container } from "@/shared/di/container";
 
 /** Slides del banner: una por promoción vigente, hasta 4. */
 const MAX_SLIDES_BANNER = 4;
+
+/** SPEC-05 Req. 2 (decisión D1): avance automático dentro de la ventana de 5–7 s. */
+const INTERVALO_BANNER_MS = 6000;
+
+/** Confirmación visible: se retira sola para no tapar el compositor. */
+const DURACION_TOAST_MS = 4000;
+
+/** La pausa elegida sobrevive a la navegación dentro de la misma visita. */
+const CLAVE_PAUSA_BANNER = "mod-catalog:home-banner-pausado";
+const CONSULTA_MOVIMIENTO_REDUCIDO = "(prefers-reduced-motion: reduce)";
+
+/** Oyentes de la pausa del banner (misma pestaña; sessionStorage no emite eventos). */
+const oyentesPausaBanner = new Set<() => void>();
+
+function leerPausaBanner(): boolean {
+  try {
+    return window.sessionStorage.getItem(CLAVE_PAUSA_BANNER) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function suscribirPausaBanner(oyente: () => void): () => void {
+  oyentesPausaBanner.add(oyente);
+  return () => {
+    oyentesPausaBanner.delete(oyente);
+  };
+}
+
+function leerPausaEnServidor(): boolean {
+  return false;
+}
+
+function guardarPausaBanner(pausado: boolean): void {
+  try {
+    window.sessionStorage.setItem(CLAVE_PAUSA_BANNER, pausado ? "1" : "0");
+  } catch {
+    // Sin sessionStorage la elección vive solo en este montaje.
+  }
+  oyentesPausaBanner.forEach((oyente) => oyente());
+}
+
+function suscribirMovimientoReducido(oyente: () => void): () => void {
+  const mq = window.matchMedia?.(CONSULTA_MOVIMIENTO_REDUCIDO);
+  if (!mq) return () => {};
+  mq.addEventListener("change", oyente);
+  return () => mq.removeEventListener("change", oyente);
+}
+
+function leerMovimientoReducido(): boolean {
+  return window.matchMedia?.(CONSULTA_MOVIMIENTO_REDUCIDO).matches ?? false;
+}
+
+function leerMovimientoReducidoEnServidor(): boolean {
+  return false;
+}
 
 /** Producto y variante elegidos para agregar desde la home. */
 export type HomeAgregarInput = {
@@ -63,7 +119,20 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
   const [fallido, setFallido] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [agregado, setAgregado] = useState<string | null>(null);
-  const [agregando, setAgregando] = useState(false);
+  const [agregandoId, setAgregandoId] = useState<string | null>(null);
+  const agregando = agregandoId !== null;
+  /** Pausa explícita del cliente: manda sobre hover/foco y persiste en la visita. */
+  const pausado = useSyncExternalStore(suscribirPausaBanner, leerPausaBanner, leerPausaEnServidor);
+  /** Interacción transitoria (hover, foco dentro o toque) que también pausa. */
+  const [interaccionBanner, setInteraccionBanner] = useState(false);
+  const movimientoReducido = useSyncExternalStore(
+    suscribirMovimientoReducido,
+    leerMovimientoReducido,
+    leerMovimientoReducidoEnServidor
+  );
+  const timerToast = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Evita programar el toast si la respuesta del carrito llega tras desmontar. */
+  const montado = useRef(true);
   /** Gesto táctil del banner: horizontal cambia de slide, el clic posterior no navega. */
   const swipeBanner = useRef<{ x: number; y: number; id: number } | null>(null);
   const swipeConsumido = useRef(false);
@@ -79,6 +148,25 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
   const slides = (promociones.data ?? []).slice(0, MAX_SLIDES_BANNER);
   const slideActual = slides.length > 0 ? Math.min(banner, slides.length - 1) : 0;
   const promocion = slides[slideActual];
+
+  // WCAG 2.2.2 / D1: sin avance con movimiento reducido ni mientras hay interacción.
+  useEffect(() => {
+    if (slides.length < 2 || pausado || interaccionBanner || movimientoReducido) return;
+    const intervalo = window.setInterval(
+      () => setBanner((actual) => (actual + 1) % slides.length),
+      INTERVALO_BANNER_MS
+    );
+    return () => window.clearInterval(intervalo);
+  }, [slides.length, pausado, interaccionBanner, movimientoReducido]);
+
+  // El toast no debe sobrevivir al desmontaje ni a un nuevo agregado.
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+      if (timerToast.current !== null) clearTimeout(timerToast.current);
+    };
+  }, []);
 
   // Grid con datos reales (SPEC-06). Sin fallback a mocks en este flujo.
   const catalogo = useQuery({
@@ -100,25 +188,57 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
   });
   const detalle: CatalogDetail | null = detalleQuery.data ?? null;
 
+  /** Cancela el retiro programado del toast (nuevo agregado o desmontaje). */
+  function detenerToast() {
+    if (timerToast.current !== null) {
+      clearTimeout(timerToast.current);
+      timerToast.current = null;
+    }
+  }
+
+  function mostrarToast(mensaje: string) {
+    if (!montado.current) return;
+    detenerToast();
+    setAgregado(mensaje);
+    timerToast.current = setTimeout(() => {
+      setAgregado(null);
+      timerToast.current = null;
+    }, DURACION_TOAST_MS);
+  }
+
   // SPEC-09 Req. 2 "agregar desde la tarjeta": la línea la crea el backend con
   // nombre, imagen e id reales. El carrito y la conversación anónima los resuelve
   // `app/page.tsx`; aquí solo se pinta el resultado y se cierra el detalle.
   async function agregarItem(input: HomeAgregarInput) {
     if (agregando) return;
-    setAgregando(true);
+    detenerToast();
+    setAgregandoId(input.item.product_id);
     try {
       const resultado = await onAgregar(input);
+      if (!montado.current) return;
       if (resultado.ok) {
         setAviso(null);
-        setAgregado(resultado.mensaje);
+        mostrarToast(resultado.mensaje);
         setDetalleId(null);
       } else {
         setAgregado(null);
         setAviso(resultado.mensaje);
       }
     } finally {
-      setAgregando(false);
+      if (montado.current) setAgregandoId(null);
     }
+  }
+
+  /** Pausa/reanudar explícito: se recuerda durante la visita (WCAG 2.2.2). */
+  function alternarPausaBanner() {
+    if (pausado) setInteraccionBanner(false);
+    guardarPausaBanner(!pausado);
+  }
+
+  function onBannerBlur(event: React.FocusEvent<HTMLDivElement>) {
+    const siguiente = event.relatedTarget as Node | null;
+    if (siguiente && event.currentTarget.contains(siguiente)) return;
+    setInteraccionBanner(false);
   }
 
   /** Deja el texto al route file, que crea la conversación y navega al chat. */
@@ -167,55 +287,85 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto no-scrollbar p-4">
-        {aviso && (
-          <p role="alert" aria-live="assertive" className="rounded-md bg-error-soft border border-error-default px-3 py-2.5 text-[13px]">
-            {aviso}
-          </p>
+        {promociones.isPending && (
+          <div
+            aria-hidden
+            className="min-h-[260px] w-full rounded-lg bg-surface-soft shimmer"
+          />
         )}
-        {promocion && (<>
-        <button onClick={abrirOfertas} disabled={creando}
-          data-testid="banner-ofertas"
-          onPointerDown={onBannerPointerDown}
-          onPointerUp={onBannerPointerUp}
-          onPointerCancel={() => { swipeBanner.current = null; }}
-          style={{ touchAction: "pan-y" }}
-          className="relative shrink-0 overflow-hidden rounded-lg w-full text-left bg-surface-ink text-text-inverse px-4 pt-5 pb-6"
-          aria-label="Ver ofertas Inka Athletics">
-          <span aria-hidden className="absolute inset-0 opacity-60" style={{
-            background: "repeating-linear-gradient(115deg, transparent 0 40px, rgba(247,103,7,.14) 40px 42px, transparent 42px 90px, rgba(195,229,4,.10) 90px 92px)",
-          }} />
-          <span className="relative flex flex-col gap-2">
-            <span className="inline-flex w-fit items-center gap-2 rounded-full bg-accent-volt-soft px-2.5 py-1 text-[11px] font-bold text-accent-volt-ink">
-              <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-current" />OFERTAS DE LA SEMANA
-            </span>
-            <span className="font-heading text-[28px] leading-[32px]">ENCUENTRA TU<br /><span className="text-action-primary">PRÓXIMA META</span></span>
-            <span className="inka-energy-bar" aria-hidden />
-            <span className="text-[14px] font-bold text-text-inverse" data-testid="banner-promocion">{promocion.name}</span>
-            <span className="text-[13px] text-text-inverse-soft">
-              {promocion.valid_until
-                ? `Vigente hasta el ${formatPromotionDate(promocion.valid_until)}.`
-                : "Equípate para dar tu mejor paso. Consulta disponibilidad."}
-            </span>
-            <span className="mt-1 inline-flex w-fit items-center gap-2 rounded-sm bg-action-primary px-4 py-2.5 text-[13px] font-bold tracking-wide text-surface-ink">VER OFERTAS →</span>
-          </span>
-          {slides.length > 1 && (
-            <span className="absolute bottom-2 right-2 rounded-full bg-surface-ink-soft border border-border-inverse px-2 py-0.5 text-[11px] font-bold text-text-inverse">{slideActual + 1} / {slides.length}</span>
-          )}
-        </button>
-        {/* Un indicador por promoción real: cada uno cambia el contenido del banner. */}
-        {slides.length > 1 && (
-          // Cada indicador es un objetivo de 24×24 (WCAG 2.5.8): el punto visible
-          // sigue midiendo 8×8, pero el botón que lo envuelve da el área táctil.
-          <div className="flex justify-center gap-0 -mt-2">
-            {slides.map((p, i) => (
-              <button key={p.promotion_id} aria-label={`Banner ${i + 1}: ${p.name}`} aria-pressed={i === slideActual} onClick={() => setBanner(i)}
-                className="flex h-6 min-w-6 items-center justify-center px-2">
-                <span aria-hidden className={`h-2 rounded-full transition-all ${i === slideActual ? "w-6 bg-surface-ink" : "w-2 bg-border-default"}`} />
-              </button>
-            ))}
+        {promocion && (
+          <div
+            data-testid="banner-carrusel"
+            className="flex flex-col"
+            onMouseEnter={() => setInteraccionBanner(true)}
+            onMouseLeave={() => setInteraccionBanner(false)}
+            onFocus={() => setInteraccionBanner(true)}
+            onBlur={onBannerBlur}
+            onTouchStart={() => setInteraccionBanner(true)}
+            onTouchEnd={() => setInteraccionBanner(false)}
+            onTouchCancel={() => setInteraccionBanner(false)}
+          >
+            <button onClick={abrirOfertas} disabled={creando}
+              data-testid="banner-ofertas"
+              onPointerDown={onBannerPointerDown}
+              onPointerUp={onBannerPointerUp}
+              onPointerCancel={() => { swipeBanner.current = null; }}
+              style={{ touchAction: "pan-y" }}
+              className="relative min-h-[260px] shrink-0 overflow-hidden rounded-lg w-full text-left bg-surface-ink text-text-inverse px-4 pt-5 pb-6"
+              aria-label="Ver ofertas Inka Athletics">
+              <span aria-hidden className="absolute inset-0 opacity-60" style={{
+                background: "repeating-linear-gradient(115deg, transparent 0 40px, rgba(247,103,7,.14) 40px 42px, transparent 42px 90px, rgba(195,229,4,.10) 90px 92px)",
+              }} />
+              <span className="relative flex flex-col gap-2">
+                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-accent-volt-soft px-2.5 py-1 text-[11px] font-bold text-accent-volt-ink">
+                  <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-current" />OFERTAS DE LA SEMANA
+                </span>
+                <span className="font-heading text-[28px] leading-[32px]">ENCUENTRA TU<br /><span className="text-action-primary">PRÓXIMA META</span></span>
+                <span className="inka-energy-bar" aria-hidden />
+                <span className="text-[14px] font-bold text-text-inverse" data-testid="banner-promocion">{promocion.name}</span>
+                <span className="text-[13px] text-text-inverse-soft">
+                  {promocion.valid_until
+                    ? `Vigente hasta el ${formatPromotionDate(promocion.valid_until)}.`
+                    : "Equípate para dar tu mejor paso. Consulta disponibilidad."}
+                </span>
+                <span className="mt-1 inline-flex w-fit items-center gap-2 rounded-sm bg-action-primary px-4 py-2.5 text-[13px] font-bold tracking-wide text-surface-ink">VER OFERTAS →</span>
+              </span>
+              {slides.length > 1 && (
+                <span className="absolute bottom-2 right-2 rounded-full bg-surface-ink-soft border border-border-inverse px-2 py-0.5 text-[11px] font-bold text-text-inverse">{slideActual + 1} / {slides.length}</span>
+              )}
+            </button>
+            {/* Un indicador por promoción real: cada uno cambia el contenido del banner. */}
+            {slides.length > 1 && (
+              // Cada indicador es un objetivo de 24×24 (WCAG 2.5.8): el punto visible
+              // sigue midiendo 8×8, pero el botón que lo envuelve da el área táctil.
+              <div className="flex items-center justify-center gap-0 -mt-2">
+                {slides.map((p, i) => (
+                  <button key={p.promotion_id} aria-label={`Banner ${i + 1}: ${p.name}`} aria-pressed={i === slideActual} onClick={() => setBanner(i)}
+                    className="flex h-6 min-w-6 items-center justify-center px-2">
+                    <span aria-hidden className={`h-2 rounded-full transition-all ${i === slideActual ? "w-6 bg-surface-ink" : "w-2 bg-border-default"}`} />
+                  </button>
+                ))}
+                {!movimientoReducido && (
+                  <button
+                    type="button"
+                    data-testid="banner-pausa"
+                    aria-label={pausado ? "Reanudar avance automático del banner" : "Pausar avance automático del banner"}
+                    aria-pressed={pausado}
+                    onClick={alternarPausaBanner}
+                    className="wf-chip ml-2 flex h-6 items-center justify-center px-2 text-[11px] font-bold text-text-primary"
+                  >
+                    {pausado ? "Reanudar" : "Pausar"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
-        </>)}
+        {!promociones.isPending && !promocion && (
+          // Sin promociones no se muestra banner, pero se reserva su altura:
+          // retirar el skeleton movía la grilla de ofertas y rompía el CLS.
+          <div aria-hidden data-testid="banner-reservado" className="min-h-[260px] w-full" />
+        )}
 
         <div className="flex items-end justify-between">
           <h2 className="font-heading text-[24px] leading-[32px]">PRODUCTOS EN OFERTA</h2>
@@ -227,11 +377,20 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
           disabled={catalogo.isFetching || catalogo.isPending}
         />
 
-        <div className="flex min-h-[420px] flex-col gap-3">
+        {/* Altura estable solo al cargar o sin ofertas: el skeleton mide 464 px,
+            así que el estado vacío reserva lo mismo y no hay CLS. Con productos
+            no se reserva altura y desaparece el hueco de H-01. */}
+        <div
+          className={`flex flex-col gap-3 ${
+            catalogo.isPending || (!catalogo.isError && productos.length === 0)
+              ? "min-h-[464px]"
+              : ""
+          }`}
+        >
         {catalogo.isPending && (
           <div
             role="status"
-            className="grid grid-cols-2 gap-3 screen-enter"
+            className="grid min-h-[464px] grid-cols-2 gap-3 screen-enter"
           >
             <p className="sr-only">Cargando productos…</p>
             {[1, 2, 3, 4].map((n) => (
@@ -274,7 +433,8 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
 
         <div className="grid grid-cols-2 gap-3">
           {productos.map((p) => (
-            <ProductCard key={p.product_id} producto={p} onDetalle={(item) => setDetalleId(item.product_id)}
+            <ProductCard key={p.product_id} producto={p} agregando={agregandoId === p.product_id}
+              onDetalle={(item) => setDetalleId(item.product_id)}
               onAdd={(item) => {
                 if (canAddCard(item) && item.sku && !agregando) {
                   void agregarItem({ item, sel: { sku: item.sku, talla: null, color: null } });
@@ -319,12 +479,23 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
         </div>
       )}
 
+      {aviso && (
+        <p
+          role="alert"
+          aria-live="assertive"
+          data-testid="home-aviso"
+          className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 rounded-md border border-error-default bg-error-soft px-3 py-2.5 text-[13px] shadow-lg"
+        >
+          {aviso}
+        </p>
+      )}
+
       {agregado && (
         <p
           role="status"
           aria-live="polite"
           data-testid="home-agregado"
-          className="fixed bottom-20 left-1/2 z-30 w-[min(92vw,28rem)] -translate-x-1/2 rounded-md border border-border-default bg-white px-3 py-2.5 text-[13px] shadow-lg"
+          className="fixed bottom-20 left-1/2 z-50 w-[min(92vw,28rem)] -translate-x-1/2 rounded-md border border-border-default bg-white px-3 py-2.5 text-[13px] shadow-lg"
         >
           {agregado}
         </p>
@@ -369,6 +540,7 @@ export function HomePage({ onAgregar, onAbrirChat, mensajeMaxCaracteres }: HomeP
       {detalleId != null && detalle != null && (
         <ProductDetailModal
           p={detalle}
+          agregando={agregandoId === detalleId}
           onClose={() => setDetalleId(null)}
           onAdd={(sel) => {
             const item = productos.find((c) => c.product_id === detalleId);

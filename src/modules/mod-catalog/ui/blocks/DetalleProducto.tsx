@@ -202,12 +202,15 @@ export function ProductDetailModal({
   onClose,
   onAdd,
   consultarDisponibilidad,
+  agregando = false,
 }: {
   p: CatalogDetail;
   onClose: () => void;
   onAdd: (sel: { sku: string | null; talla: string | null; color: string | null }) => void;
   /** Opcional: en el chat mock aún no hay SKU real que consultar. */
   consultarDisponibilidad?: ConsultarDisponibilidad;
+  /** Agregado en curso: el CTA queda deshabilitado y anuncia la espera. */
+  agregando?: boolean;
 }) {
   const [talla, setTalla] = useState<string | null>(
     p.tallas.length === 1 ? p.tallas[0] : null
@@ -298,8 +301,12 @@ export function ProductDetailModal({
               : ""}
         </p>
       )}
-      <button onClick={() => { if (puedeAgregar) onAdd({ sku, talla, color }); }} disabled={!puedeAgregar}
-        className="wf-btn py-3.5 text-sm font-bold tracking-wide bg-action-primary text-surface-ink disabled:opacity-40 disabled:cursor-not-allowed">AGREGAR AL CARRITO</button>
+      <button onClick={() => { if (puedeAgregar && !agregando) onAdd({ sku, talla, color }); }}
+        disabled={!puedeAgregar || agregando}
+        aria-busy={agregando}
+        className="wf-btn py-3.5 text-sm font-bold tracking-wide bg-action-primary text-surface-ink disabled:opacity-40 disabled:cursor-not-allowed">
+        {agregando ? "Agregando…" : "AGREGAR AL CARRITO"}
+      </button>
     </ModalShell>
   );
 }

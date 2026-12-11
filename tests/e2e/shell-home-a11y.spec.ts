@@ -52,7 +52,7 @@ const json = (body: unknown, status = 200) => ({
   body: JSON.stringify(body),
 });
 
-async function mockApi(page: Page) {
+async function mockApi(page: Page, productos: (typeof PRODUCTO)[] = [PRODUCTO]) {
   await page.route("**/api/v1/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname;
@@ -65,7 +65,7 @@ async function mockApi(page: Page) {
       return route.fulfill(json({ items: [] }));
     }
     if (path === "/api/v1/catalogo/productos" && method === "GET") {
-      return route.fulfill(json({ items: [PRODUCTO], total: 1, partial: false }));
+      return route.fulfill(json({ items: productos, total: productos.length, partial: false }));
     }
     if (path === "/api/v1/carrito" && method === "GET") {
       return route.fulfill(json(CARRITO_VACIO));

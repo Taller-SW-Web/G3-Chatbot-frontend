@@ -58,6 +58,30 @@ de este alcance (#239). Hasta que el backend #344 envíe `description`, `images`
 `ModalShell` guarda el elemento con foco al abrir y lo restaura al cerrar
 (WCAG 2.4.3); el foco inicial va al diálogo y Escape cierra.
 
+## Banner de ofertas: avance automático (SPEC-05 Req. 2, decisión D1)
+
+`HomePage` avanza el banner cada 6 s (ventana 5–7 s de la spec) con estas reglas:
+
+- Se pausa con hover, con el foco de teclado dentro del banner y con el toque; se
+  reanuda al terminar la interacción, salvo que el cliente haya pulsado «Pausar».
+- El control visible de pausa/reanudar expone `aria-label` y `aria-pressed`; la
+  elección se guarda en `sessionStorage` y sobrevive a la navegación de la visita.
+- Con `prefers-reduced-motion: reduce` no se programa el intervalo y no se muestra
+  el control de pausa; los indicadores manuales y el swipe siguen disponibles.
+- El intervalo se limpia al desmontar y la lectura de `matchMedia`/`sessionStorage`
+  ocurre solo en cliente (`useSyncExternalStore`, sin `window` en el render SSR).
+
+## Feedback de agregado (#238)
+
+`HomePage` comparte el estado `agregandoId` con `ProductCard` (`agregando`) y
+`ProductDetailModal` (`agregando`): el botón «+» y el CTA «AGREGAR AL CARRITO»
+quedan deshabilitados con `aria-busy="true"` y muestran «Agregando…» mientras el
+carrito responde. La confirmación es un toast fijo sobre el compositor
+(`role="status"`, `aria-live="polite"`) que se retira a los 4 s; el aviso de error
+usa la misma posición con `role="alert"`. `useHomeActions` añade talla y color al
+mensaje cuando la variante viene del detalle, sin cambiar `HomeAgregarInput`.
+
+
 ## Dependencias externas
 
 Ninguna.
@@ -71,7 +95,7 @@ excepciones de frontera.
 
 ## Pruebas
 
-- Unitarias: `tests/unit/mod_catalog/` (9 archivos)
+- Unitarias: `tests/unit/mod_catalog/` (12 archivos)
 
 ## Reglas
 

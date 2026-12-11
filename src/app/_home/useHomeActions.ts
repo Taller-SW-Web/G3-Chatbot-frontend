@@ -32,6 +32,15 @@ function mensajeAgregar(error: unknown): string {
   return mensajeCarrito(problemCode(error));
 }
 
+/** Variante elegida en el detalle, para que la confirmación diga qué se agregó. */
+function resumenVariante(sel: HomeAgregarInput["sel"]): string {
+  const partes = [
+    sel.talla ? `talla ${sel.talla}` : null,
+    sel.color ? `color ${sel.color}` : null,
+  ].filter((parte): parte is string => parte !== null);
+  return partes.length > 0 ? ` (${partes.join(", ")})` : "";
+}
+
 /**
  * Composición de la home (ADR-0024): el route file es el único que conoce a la
  * vez `mod-catalog`, `mod-cart` y `mod-chat`. `HomePage` recibe las acciones ya
@@ -84,7 +93,7 @@ export function useHomeActions() {
       }
       if (conversacion) setUltimaConversacionId(conversacion);
       void queryClient.invalidateQueries({ queryKey: ["carrito"] });
-      return { ok: true, mensaje: `${item.name} se agregó a tu carrito.` };
+      return { ok: true, mensaje: `${item.name}${resumenVariante(sel)} se agregó a tu carrito.` };
     } catch (error) {
       return { ok: false, mensaje: mensajeAgregar(error) };
     }
