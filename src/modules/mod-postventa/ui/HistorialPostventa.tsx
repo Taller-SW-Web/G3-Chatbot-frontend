@@ -59,10 +59,13 @@ export function humanizarEstado(estado: string): string {
 /** Pestaña Reembolso/Cambio del historial de pedidos (SPEC-22). */
 export function HistorialDevoluciones({
   onPreguntarEnChat,
+  onConsultarAsistente,
   chatOcupado = false,
 }: {
   /** Abre una conversación nueva sobre la solicitud (RN-CNV-31). */
   onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva con acción directa desde el estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
   chatOcupado?: boolean;
 } = {}) {
   const router = useRouter();
@@ -109,8 +112,11 @@ export function HistorialDevoluciones({
           </div>
           <button
             type="button"
-            onClick={() => router.push("/")}
-            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+            disabled={chatOcupado}
+            onClick={() =>
+              onConsultarAsistente ? onConsultarAsistente("MIS_DEVOLUCIONES") : router.push("/")
+            }
+            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             CONSULTAR CON EL ASISTENTE
           </button>
@@ -137,10 +143,13 @@ export function HistorialDevoluciones({
 /** Pestaña Reclamos del historial de pedidos (SPEC-20). */
 export function HistorialReclamos({
   onPreguntarEnChat,
+  onConsultarAsistente,
   chatOcupado = false,
 }: {
   /** Abre una conversación nueva sobre el reclamo (RN-CNV-31). */
   onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva con acción directa desde el estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
   chatOcupado?: boolean;
 } = {}) {
   const router = useRouter();
@@ -187,8 +196,11 @@ export function HistorialReclamos({
           </div>
           <button
             type="button"
-            onClick={() => router.push("/")}
-            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+            disabled={chatOcupado}
+            onClick={() =>
+              onConsultarAsistente ? onConsultarAsistente("MIS_RECLAMOS") : router.push("/")
+            }
+            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             CONSULTAR CON EL ASISTENTE
           </button>

@@ -158,15 +158,38 @@ describe("OrderHistoryPage", () => {
     expect(listarReclamos).not.toHaveBeenCalled();
   });
 
-  it("muestra el estado vacío centrado con botón al chat cuando no hay pedidos", async () => {
+  it("muestra el estado vacío centrado y dispara MIS_PEDIDOS al pulsar 'Consultar con el asistente' (#253)", async () => {
+    const onConsultarAsistente = vi.fn();
     listarPedidos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
-    renderPage();
+    renderPage(
+      <OrderHistoryPage slots={slots()} onConsultarAsistente={onConsultarAsistente} />
+    );
 
     await waitFor(() => expect(screen.getByText("NO TIENES PEDIDOS EN PROCESO")).toBeDefined());
     expect(screen.getByText(/Aún no tienes pedidos en esta pestaña/)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
+    expect(onConsultarAsistente).toHaveBeenCalledWith("MIS_PEDIDOS");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("en estado vacío de pedidos mantiene fallback a '/' sin callback y deshabilita si chatOcupado", async () => {
+    listarPedidos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const { unmount } = renderPage();
+
+    await waitFor(() => expect(screen.getByText("NO TIENES PEDIDOS EN PROCESO")).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
     expect(push).toHaveBeenCalledWith("/");
+    unmount();
+
+    listarPedidos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderPage(
+      <OrderHistoryPage slots={slots()} onConsultarAsistente={vi.fn()} chatOcupado />
+    );
+    await waitFor(() => expect(screen.getByText("NO TIENES PEDIDOS EN PROCESO")).toBeDefined());
+    expect(
+      (screen.getByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }) as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 
   it("en 'Finalizados' muestra pedidos con estado ANULADO con su etiqueta sin inventar reembolso (SPEC-17 :121)", async () => {
