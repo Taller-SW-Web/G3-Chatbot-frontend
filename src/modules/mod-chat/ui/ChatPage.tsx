@@ -277,33 +277,43 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   );
 
   // Primer mensaje o acción inicial que dejó otra pantalla (Home, tarjetas, estados vacíos):
-  // se dispara una sola vez con el historial ya cargado y la conversación vacía. Se consume
-  // del store antes de ejecutar, así que un segundo efecto (modo estricto o re-render) no lo repite.
+  // se dispara una sola vez cuando el historial ya cargó y el chat puede ejecutar turnos.
+  // Si el estado está cargando/enviando o hay una acción en curso, no se consume todavía
+  // para no perderla silenciosamente; si ya había mensajes, se descarta sin ejecutar.
   useEffect(() => {
     if (!historialCargado) return;
     const { primerMensaje, primeraAccion } = useChatStore.getState();
+    if (primerMensaje === null && primeraAccion === null) return;
+    if (mensajes.length > 0) {
+      if (primerMensaje !== null) setPrimerMensaje(null);
+      if (primeraAccion !== null) setPrimeraAccion(null);
+      return;
+    }
+    if (estado === "cargando" || estado === "enviando" || accionOcupada || accionOcupadaRef.current) {
+      return;
+    }
     if (primerMensaje !== null) {
       setPrimerMensaje(null);
-      if (mensajes.length === 0) void enviar(primerMensaje);
+      void enviar(primerMensaje);
       return;
     }
     if (primeraAccion !== null) {
       setPrimeraAccion(null);
-      if (mensajes.length === 0) {
-        void ejecutarAccionRapida({
-          id: primeraAccion.tipo,
-          etiqueta: primeraAccion.tipo,
-          payload: primeraAccion.payload ?? {},
-        });
-      }
+      void ejecutarAccionRapida({
+        id: primeraAccion.tipo,
+        etiqueta: primeraAccion.tipo,
+        payload: primeraAccion.payload ?? {},
+      });
     }
   }, [
+    accionOcupada,
+    ejecutarAccionRapida,
+    enviar,
+    estado,
     historialCargado,
     mensajes.length,
-    enviar,
-    ejecutarAccionRapida,
-    setPrimerMensaje,
     setPrimeraAccion,
+    setPrimerMensaje,
   ]);
 
   if (historialFallido(estado, error)) {
