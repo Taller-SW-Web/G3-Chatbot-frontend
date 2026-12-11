@@ -23,7 +23,9 @@ export function PrivacidadPage() {
         <div className="w-10" />
       </header>
 
-      <main className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex flex-col gap-4 text-text-primary text-[13px] leading-relaxed">
+      {/* El texto no tiene controles: la región con scroll recibe foco para leerla con
+          flechas, Re Pág/Av Pág y Espacio (WCAG 2.1.1, frontend#242). */}
+      <main tabIndex={0} aria-label="Contenido de la política de privacidad" className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex flex-col gap-4 text-text-primary text-[13px] leading-relaxed focus-visible:outline-offset-[-3px]">
         {/* Aviso de proyecto académico y verificación legal */}
         <div className="rounded-md bg-amber-50 border border-amber-200 p-3.5 text-amber-900 text-[12px] flex flex-col gap-1 shadow-xs">
           <p className="font-bold uppercase tracking-wide text-[11px]">Aviso del proyecto académico</p>

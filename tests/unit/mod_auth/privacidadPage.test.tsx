@@ -72,4 +72,14 @@ describe("PrivacidadPage", () => {
     fireEvent.click(volverButtons[1]);
     expect(back).toHaveBeenCalledTimes(2);
   });
+
+  it("deja enfocable la región con scroll para leerla con el teclado (frontend#242)", () => {
+    render(<PrivacidadPage />);
+
+    const region = screen.getByRole("main", { name: "Contenido de la política de privacidad" });
+    expect(region.tabIndex).toBe(0);
+    // Es lo primero enfocable del contenido: Tab desde "Volver" entra al texto.
+    const volver = screen.getAllByRole("button", { name: /volver/i })[0];
+    expect(volver.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
