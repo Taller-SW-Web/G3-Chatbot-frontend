@@ -2,11 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { useChatStore } from "@/shared/auth/chatStore";
 import { container } from "@/shared/di/container";
 import { DireccionForm } from "@/modules/mod-checkout/ui/forms/DireccionForm";
 import { PagoForm } from "@/modules/mod-checkout/ui/forms/PagoForm";
+import {
+  getLastCheckoutDocument,
+  rememberLastCheckoutDocument,
+} from "@/modules/mod-checkout/application/lastCheckoutDocument";
 import type { DireccionInput } from "@/modules/mod-checkout/domain/schemas/direccion.schema";
 import type { PagoInput } from "@/modules/mod-checkout/domain/schemas/pago.schema";
 import type { CheckoutSesionData, LineaDesactualizada } from "@/modules/mod-checkout/ports/checkoutPort";
@@ -110,6 +115,24 @@ export function CheckoutPage() {
   const checkoutKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const { query: carritoQuery } = useCarrito();
+  const queryClient = useQueryClient();
+  const customerKey = cliente?.id ?? cliente?.correo;
+  const documentoPrevio = getLastCheckoutDocument(customerKey);
+  const direccionesQuery = useQuery({
+    queryKey: ["checkout-direcciones", customerKey ?? "anon"],
+    queryFn: async () => {
+      if (!container.checkout.listarDireccionesGuardadas) return [];
+      try {
+        return await container.checkout.listarDireccionesGuardadas();
+      } catch {
+        // SPEC-12 / #248: si falla la lectura de direcciones, el formulario queda vacío sin bloquear la compra.
+        return [];
+      }
+    },
+    enabled: Boolean(cliente),
+    retry: false,
+    staleTime: 60_000,
+  });
   const total = carritoQuery.data?.total ?? 0;
   const totalDisponible = resumenActualizado?.total != null || carritoQuery.data?.total != null;
   // El envío sale de Despacho (SPEC-12); sin cotización no se puede confirmar.
@@ -185,6 +208,10 @@ export function CheckoutPage() {
       }
       const sesion = await container.checkout.iniciarCheckout(payload, checkoutKeyRef.current.key);
       checkoutKeyRef.current = null;
+      rememberLastCheckoutDocument(customerKey, { tipo: dir.docTipo, numero: dir.docNum });
+      if (guardarDireccion) {
+        void queryClient.invalidateQueries({ queryKey: ["checkout-direcciones"] });
+      }
       setResumenActualizado(null);
       setLineasCambiadas([]);
       setOtpRequerido(false);
@@ -464,6 +491,8 @@ export function CheckoutPage() {
             guardarDireccion={guardarDireccion}
             onGuardarChange={setGuardarDireccion}
             summary={checkoutSesion?.summary}
+            direccionesGuardadas={direccionesQuery.data ?? []}
+            documentoPrevio={documentoPrevio}
             avisoDireccion={avisoDireccion}
           />
           <CotizacionEnvio
