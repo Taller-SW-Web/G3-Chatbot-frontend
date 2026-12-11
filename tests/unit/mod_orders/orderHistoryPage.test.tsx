@@ -158,15 +158,38 @@ describe("OrderHistoryPage", () => {
     expect(listarReclamos).not.toHaveBeenCalled();
   });
 
-  it("muestra el estado vacío centrado con botón al chat cuando no hay pedidos", async () => {
+  it("muestra el estado vacío centrado y dispara MIS_PEDIDOS al pulsar 'Consultar con el asistente' (#253)", async () => {
+    const onConsultarAsistente = vi.fn();
     listarPedidos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
-    renderPage();
+    renderPage(
+      <OrderHistoryPage slots={slots()} onConsultarAsistente={onConsultarAsistente} />
+    );
 
     await waitFor(() => expect(screen.getByText("NO TIENES PEDIDOS EN PROCESO")).toBeDefined());
     expect(screen.getByText(/Aún no tienes pedidos en esta pestaña/)).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
+    expect(onConsultarAsistente).toHaveBeenCalledWith("MIS_PEDIDOS");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("en estado vacío de pedidos mantiene fallback a '/' sin callback y deshabilita si chatOcupado", async () => {
+    listarPedidos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const { unmount } = renderPage();
+
+    await waitFor(() => expect(screen.getByText("NO TIENES PEDIDOS EN PROCESO")).toBeDefined());
+    fireEvent.click(screen.getByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }));
     expect(push).toHaveBeenCalledWith("/");
+    unmount();
+
+    listarPedidos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderPage(
+      <OrderHistoryPage slots={slots()} onConsultarAsistente={vi.fn()} chatOcupado />
+    );
+    await waitFor(() => expect(screen.getByText("NO TIENES PEDIDOS EN PROCESO")).toBeDefined());
+    expect(
+      (screen.getByRole("button", { name: "CONSULTAR CON EL ASISTENTE" }) as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 
   it("en 'Finalizados' muestra pedidos con estado ANULADO con su etiqueta sin inventar reembolso (SPEC-17 :121)", async () => {
@@ -216,5 +239,42 @@ describe("OrderHistoryPage", () => {
     expect(await screen.findByText("Pedido PED-2026-00025")).toBeDefined();
     expect(listarPedidos).toHaveBeenLastCalledWith({ page: 2, pageSize: 20 });
     expect(screen.queryByRole("button", { name: "VER MÁS" })).toBeNull();
+  });
+
+  it("en tarjetas de pedido abre el chat con el mensaje contextual de RN-CNV-31", async () => {
+    const onPreguntarEnChat = vi.fn();
+    renderPage(<OrderHistoryPage slots={slots()} onPreguntarEnChat={onPreguntarEnChat} />);
+
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00001/i })
+    );
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(
+      "Tengo una consulta sobre mi pedido PED-2026-00001"
+    );
+
+    fireEvent.click(screen.getByText("Finalizados"));
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00002")).toBeDefined());
+    fireEvent.click(
+      screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00002/i })
+    );
+    expect(onPreguntarEnChat).toHaveBeenLastCalledWith(
+      "Tengo una consulta sobre mi pedido PED-2026-00002"
+    );
+  });
+
+  it("no muestra 'Preguntar en el chat' cuando no recibe callback y lo deshabilita si chatOcupado", async () => {
+    const { unmount } = renderPage();
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    expect(screen.queryByRole("button", { name: /Preguntar en el chat/i })).toBeNull();
+    unmount();
+
+    renderPage(
+      <OrderHistoryPage slots={slots()} onPreguntarEnChat={vi.fn()} chatOcupado />
+    );
+    await waitFor(() => expect(screen.getByText("Pedido PED-2026-00001")).toBeDefined());
+    expect(
+      (screen.getByRole("button", { name: /Preguntar en el chat.*PED-2026-00001/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 });

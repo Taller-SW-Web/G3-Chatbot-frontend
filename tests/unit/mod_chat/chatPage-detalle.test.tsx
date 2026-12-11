@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
   reload: vi.fn(),
   detalle: vi.fn(),
   disponibilidad: vi.fn(),
-  chatState: { mensajes: [] as Mensaje[] },
+  chatState: { mensajes: [] as Mensaje[], estado: "listo" as string },
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
@@ -24,7 +24,7 @@ vi.mock("@/modules/mod-chat/application/useChat", () => ({
   useChat: () => ({
     mensajes: h.chatState.mensajes,
     borrador: null,
-    estado: "listo",
+    estado: h.chatState.estado,
     error: null,
     incompleto: false,
     historialCargado: true,
@@ -75,7 +75,7 @@ const MENSAJE_CARRUSEL: Mensaje = {
   bloques: [CARRUSEL],
 };
 
-/** Acción rápida sin `product_id`, como podría llegar de un bloque mal formado. */
+/** Acción rápida sin `product_id`: el `product_id` solo puede venir del resultado REST. */
 const MENSAJE_ACCION_SIN_PRODUCTO: Mensaje = {
   id: "bot-accion-invalida",
   conversacionId: "fixture",
@@ -91,14 +91,28 @@ const MENSAJE_ACCION_SIN_PRODUCTO: Mensaje = {
   ],
 };
 
-function abrirChat(
-  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-) {
-  return render(
+/** Respuesta REST del detalle: es la que fija el `product_id` del modal. */
+function respuestaDetalle(producto: typeof PRODUCTO = PRODUCTO) {
+  return {
+    texto: `${producto.name}: ${producto.price_text}`,
+    bloques: [
+      { id: "detalle-1", tipo: "DETALLE_PRODUCTO", datos: { producto } },
+    ] as Bloque[],
+  };
+}
+
+function arbolChat(queryClient: QueryClient) {
+  return (
     <QueryClientProvider client={queryClient}>
       <ChatPage conversationId="fixture" />
     </QueryClientProvider>
   );
+}
+
+function abrirChat(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+) {
+  return { ...render(arbolChat(queryClient)), queryClient };
 }
 
 /** Toca la tarjeta del carrusel y espera a que el detalle real termine de cargar. */
@@ -109,44 +123,90 @@ async function abrirDetalle() {
   await screen.findByRole("button", { name: "AGREGAR AL CARRITO" });
 }
 
-async function elegirTallaYColor() {
+async function elegirVariante() {
   fireEvent.click(screen.getByRole("button", { name: "Color negro" }));
   fireEvent.click(screen.getByRole("button", { name: "42" }));
   const agregar = screen.getByRole("button", { name: "AGREGAR AL CARRITO" });
   await waitFor(() => expect((agregar as HTMLButtonElement).disabled).toBe(false));
+  return agregar;
+}
+
+async function elegirTallaYColor() {
+  const agregar = await elegirVariante();
   fireEvent.click(agregar);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  h.chatState.estado = "listo";
+  h.chatState.mensajes = [MENSAJE_CARRUSEL];
   h.reload.mockResolvedValue(undefined);
-  h.execute.mockResolvedValue({ texto: "", bloques: [] });
+  h.execute.mockImplementation((_api: unknown, input: { accion: { tipo: string } }) => {
+    if (input.accion.tipo === "VER_DETALLE_PRODUCTO") return Promise.resolve(respuestaDetalle());
+    return Promise.resolve({ texto: "", bloques: [] as Bloque[] });
+  });
   h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
   h.disponibilidad.mockResolvedValue({ sku: "NIK-REV7-42-NEG", status: "DISPONIBLE" });
-  h.chatState.mensajes = [MENSAJE_CARRUSEL];
 });
 
 afterEach(cleanup);
 
-it("abre el detalle del producto al tocar una tarjeta del carrusel", async () => {
+it("abre el detalle al tocar una tarjeta y envía VER_DETALLE_PRODUCTO por REST", async () => {
   abrirChat();
   await abrirDetalle();
 
   const dialog = screen.getByRole("dialog", { name: "Detalle de producto" });
   expect(within(dialog).getByText("Nike Revolution 7")).toBeTruthy();
+  expect(h.execute).toHaveBeenCalledWith({}, {
+    conversacionId: "fixture",
+    accion: { tipo: "VER_DETALLE_PRODUCTO", payload: { product_id: "prod-001" } },
+  });
+  // La acción se registró en el historial y el modal se abrió con el product_id del payload.
+  expect(h.reload).toHaveBeenCalled();
   expect(h.detalle).toHaveBeenCalledWith({}, "prod-001");
 });
 
-it("no envía VER_DETALLE_PRODUCTO a la acción del chat ni al LLM", async () => {
+it("abre el detalle con el product_id del bloque cuando la acción no lo trae", async () => {
+  h.chatState.mensajes = [MENSAJE_ACCION_SIN_PRODUCTO];
   abrirChat();
-  await abrirDetalle();
+  fireEvent.click(await screen.findByRole("button", { name: "Ver detalle" }));
+  await screen.findByRole("button", { name: "AGREGAR AL CARRITO" });
 
-  expect(h.execute).not.toHaveBeenCalledWith(
-    expect.objectContaining({
-      accion: expect.objectContaining({ tipo: "VER_DETALLE_PRODUCTO" }),
-    })
+  expect(h.execute).toHaveBeenCalledWith({}, {
+    conversacionId: "fixture",
+    accion: { tipo: "VER_DETALLE_PRODUCTO", payload: {} },
+  });
+  expect(h.detalle).toHaveBeenCalledWith({}, "prod-001");
+});
+
+it("muestra el error de la acción REST y no abre el detalle", async () => {
+  h.execute.mockResolvedValue({
+    texto: "",
+    bloques: [
+      { id: "error-1", tipo: "ERROR", code: "PRODUCTO_NO_DISPONIBLE", mensaje: "Sin stock" },
+    ] as Bloque[],
+  });
+  abrirChat();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
   );
-  expect(h.execute).not.toHaveBeenCalled();
+
+  expect(await screen.findByText("Producto no disponible.")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(h.detalle).not.toHaveBeenCalled();
+});
+
+it("no abre el detalle si ni el payload ni el resultado traen product_id", async () => {
+  h.chatState.mensajes = [MENSAJE_ACCION_SIN_PRODUCTO];
+  h.execute.mockResolvedValue({ texto: "", bloques: [] });
+  abrirChat();
+  fireEvent.click(await screen.findByRole("button", { name: "Ver detalle" }));
+
+  expect(await screen.findByTestId("error-accion")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // La acción se envió igual por REST: el cliente ya no intercepta el detalle.
+  expect(h.execute).toHaveBeenCalledTimes(1);
+  expect(h.detalle).not.toHaveBeenCalled();
 });
 
 it("agrega la variante elegida con la acción AGREGAR_AL_CARRITO", async () => {
@@ -172,9 +232,8 @@ it("agrega la variante elegida con la acción AGREGAR_AL_CARRITO", async () => {
 });
 
 it("cierra el detalle e invalida el carrito tras agregar", async () => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-  abrirChat(queryClient);
+  const vista = abrirChat();
+  const invalidate = vi.spyOn(vista.queryClient, "invalidateQueries");
   await abrirDetalle();
   await elegirTallaYColor();
 
@@ -184,7 +243,56 @@ it("cierra el detalle e invalida el carrito tras agregar", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("muestra el modal de carga mientras el catálogo resuelve el detalle", async () => {
+it("mantiene el detalle abierto y avisa si AGREGAR_AL_CARRITO falla", async () => {
+  h.execute.mockImplementation((_api: unknown, input: { accion: { tipo: string } }) => {
+    if (input.accion.tipo === "VER_DETALLE_PRODUCTO") return Promise.resolve(respuestaDetalle());
+    return Promise.reject(new Error("sin red"));
+  });
+  abrirChat();
+  await abrirDetalle();
+  await elegirTallaYColor();
+
+  const aviso = await screen.findByTestId("detalle-aviso");
+  expect(aviso.textContent).toContain("No se pudo completar la acción");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+it("mantiene el detalle abierto si AGREGAR_AL_CARRITO responde un bloque ERROR", async () => {
+  h.execute.mockImplementation((_api: unknown, input: { accion: { tipo: string } }) => {
+    if (input.accion.tipo === "VER_DETALLE_PRODUCTO") return Promise.resolve(respuestaDetalle());
+    return Promise.resolve({
+      texto: "",
+      bloques: [
+        { id: "error-add", tipo: "ERROR", code: "STOCK_INSUFICIENTE", mensaje: "Sin stock" },
+      ] as Bloque[],
+    });
+  });
+  abrirChat();
+  await abrirDetalle();
+  await elegirTallaYColor();
+
+  const aviso = await screen.findByTestId("detalle-aviso");
+  expect(aviso.textContent).toContain("No hay stock suficiente");
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+it("avisa y deja el detalle abierto si el chat está ocupado al agregar", async () => {
+  const vista = abrirChat();
+  await abrirDetalle();
+  await elegirVariante();
+  h.chatState.estado = "enviando";
+  vista.rerender(arbolChat(vista.queryClient));
+
+  fireEvent.click(screen.getByRole("button", { name: "AGREGAR AL CARRITO" }));
+
+  const aviso = await screen.findByTestId("detalle-aviso");
+  expect(aviso.textContent).toContain("Espera a que termine la acción en curso");
+  // Solo la acción de detalle llegó al REST; el clic de agregar no se perdió en silencio.
+  expect(h.execute).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+it("muestra el modal de carga con role=status mientras el catálogo resuelve el detalle", async () => {
   let resolver!: (detalle: ReturnType<typeof mapProductDetail>) => void;
   h.detalle.mockReturnValue(
     new Promise((resolve) => {
@@ -196,12 +304,13 @@ it("muestra el modal de carga mientras el catálogo resuelve el detalle", async 
     await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
   );
 
-  expect(await screen.findByTestId("detalle-cargando")).toBeTruthy();
+  const cargando = await screen.findByTestId("detalle-cargando");
+  expect(cargando.getAttribute("role")).toBe("status");
   await act(async () => resolver(mapProductDetail(PRODUCTO)));
   expect(await screen.findByRole("button", { name: "AGREGAR AL CARRITO" })).toBeTruthy();
 });
 
-it("muestra el error del detalle y permite reintentar", async () => {
+it("muestra el error del detalle con role=alert y permite reintentar", async () => {
   h.detalle
     .mockRejectedValueOnce({ response: { status: 404, data: { code: "PRODUCTO_NO_DISPONIBLE" } } })
     .mockResolvedValueOnce(mapProductDetail(PRODUCTO));
@@ -210,7 +319,8 @@ it("muestra el error del detalle y permite reintentar", async () => {
     await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
   );
 
-  expect(await screen.findByTestId("detalle-error")).toBeTruthy();
+  const error = await screen.findByTestId("detalle-error");
+  expect(error.getAttribute("role")).toBe("alert");
   expect(screen.getByText("Producto no disponible.")).toBeTruthy();
   fireEvent.click(screen.getByText("Reintentar"));
   expect(await screen.findByRole("button", { name: "AGREGAR AL CARRITO" })).toBeTruthy();
@@ -239,15 +349,20 @@ it("cierra el detalle con el botón de cerrar", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("no abre el detalle ni llama al chat si la acción no trae product_id", async () => {
-  h.chatState.mensajes = [MENSAJE_ACCION_SIN_PRODUCTO];
+it("hereda el modal accesible de #264: role dialog y foco restaurado al cerrar", async () => {
   abrirChat();
-  fireEvent.click(await screen.findByRole("button", { name: "Ver detalle" }));
+  const tarjeta = await screen.findByRole("button", {
+    name: "Ver detalle de Nike Revolution 7",
+  });
+  tarjeta.focus();
+  fireEvent.click(tarjeta);
+  await screen.findByRole("button", { name: "AGREGAR AL CARRITO" });
 
-  expect(await screen.findByTestId("error-accion")).toBeTruthy();
-  expect(screen.queryByRole("dialog")).toBeNull();
-  expect(h.execute).not.toHaveBeenCalled();
-  expect(h.detalle).not.toHaveBeenCalled();
+  const dialog = screen.getByRole("dialog", { name: "Detalle de producto" });
+  expect(dialog.getAttribute("aria-modal")).toBe("true");
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(document.activeElement).toBe(tarjeta);
 });
 
 it("agrega un producto sin variantes con su único SKU", async () => {
@@ -260,6 +375,10 @@ it("agrega un producto sin variantes con su único SKU", async () => {
       ],
     },
   ];
+  h.execute.mockImplementation((_api: unknown, input: { accion: { tipo: string } }) => {
+    if (input.accion.tipo === "VER_DETALLE_PRODUCTO") return Promise.resolve(respuestaDetalle(unico));
+    return Promise.resolve({ texto: "", bloques: [] as Bloque[] });
+  });
   h.detalle.mockResolvedValue(mapProductDetail(unico));
   h.disponibilidad.mockResolvedValue({ sku: "SKU-UNICO", status: "DISPONIBLE" });
   abrirChat();

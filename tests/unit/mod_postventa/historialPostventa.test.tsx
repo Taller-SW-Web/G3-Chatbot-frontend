@@ -74,11 +74,32 @@ describe("HistorialPostventa y bloques", () => {
     expect(screen.getByText("Recibida")).toBeDefined();
   });
 
-  it("HistorialDevoluciones muestra estado vacío y navega", async () => {
+  it("HistorialDevoluciones dispara MIS_DEVOLUCIONES desde el estado vacío y mantiene fallback sin callback (#253)", async () => {
+    const onConsultarAsistente = vi.fn();
     listarDevoluciones.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
 
-    renderWithClient(<HistorialDevoluciones />);
+    const { unmount } = renderWithClient(
+      <HistorialDevoluciones onConsultarAsistente={onConsultarAsistente} />
+    );
 
+    expect(await screen.findByRole("heading", { name: /SIN SOLICITUDES/i })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
+    expect(onConsultarAsistente).toHaveBeenCalledWith("MIS_DEVOLUCIONES");
+    expect(push).not.toHaveBeenCalled();
+    unmount();
+
+    listarDevoluciones.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const { unmount: unmountBusy } = renderWithClient(
+      <HistorialDevoluciones onConsultarAsistente={vi.fn()} chatOcupado />
+    );
+    expect(await screen.findByRole("heading", { name: /SIN SOLICITUDES/i })).toBeDefined();
+    expect(
+      (screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+    unmountBusy();
+
+    listarDevoluciones.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderWithClient(<HistorialDevoluciones />);
     expect(await screen.findByRole("heading", { name: /SIN SOLICITUDES/i })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
     expect(push).toHaveBeenCalledWith("/");
@@ -116,11 +137,32 @@ describe("HistorialPostventa y bloques", () => {
     expect(screen.getByText("En revisión")).toBeDefined();
   });
 
-  it("HistorialReclamos muestra estado vacío y navega", async () => {
+  it("HistorialReclamos dispara MIS_RECLAMOS desde el estado vacío y mantiene fallback sin callback (#253)", async () => {
+    const onConsultarAsistente = vi.fn();
     listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
 
-    renderWithClient(<HistorialReclamos />);
+    const { unmount } = renderWithClient(
+      <HistorialReclamos onConsultarAsistente={onConsultarAsistente} />
+    );
 
+    expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
+    expect(onConsultarAsistente).toHaveBeenCalledWith("MIS_RECLAMOS");
+    expect(push).not.toHaveBeenCalled();
+    unmount();
+
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    const { unmount: unmountBusy } = renderWithClient(
+      <HistorialReclamos onConsultarAsistente={vi.fn()} chatOcupado />
+    );
+    expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
+    expect(
+      (screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+    unmountBusy();
+
+    listarReclamos.mockResolvedValueOnce({ items: [], total: 0, page: 1, pageSize: 20 });
+    renderWithClient(<HistorialReclamos />);
     expect(await screen.findByRole("heading", { name: "NO TIENES RECLAMOS REGISTRADOS" })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: /CONSULTAR CON EL ASISTENTE/i }));
     expect(push).toHaveBeenCalledWith("/");
@@ -214,5 +256,110 @@ describe("HistorialPostventa y bloques", () => {
     expect(btn).toBeDefined();
     fireEvent.click(btn);
     expect(onSeleccionar).toHaveBeenCalledWith("REC-1");
+    expect(screen.queryByRole("button", { name: /Preguntar en el chat/i })).toBeNull();
+  });
+
+  it("HistorialDevoluciones muestra 'Preguntar en el chat' con el mensaje contextual de RN-CNV-31", async () => {
+    const onPreguntarEnChat = vi.fn();
+    listarDevoluciones.mockResolvedValueOnce({
+      items: [
+        {
+          devolucionId: "DEV-2026-0042",
+          pedidoId: "PED-10",
+          tipo: "CAMBIO",
+          estado: "SOLICITADA",
+          motivo: "TALLA_INCORRECTA",
+          fechaRegistro: "2026-11-20T10:00:00Z",
+          estadoReembolso: null,
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+
+    renderWithClient(<HistorialDevoluciones onPreguntarEnChat={onPreguntarEnChat} />);
+
+    const btn = await screen.findByRole("button", {
+      name: /Preguntar en el chat.*DEV-2026-0042/i,
+    });
+    fireEvent.click(btn);
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(
+      "Tengo una consulta sobre mi solicitud DEV-2026-0042"
+    );
+  });
+
+  it("HistorialReclamos muestra 'Preguntar en el chat' con el mensaje contextual de RN-CNV-31", async () => {
+    const onPreguntarEnChat = vi.fn();
+    listarReclamos.mockResolvedValueOnce({
+      items: [
+        {
+          reclamoId: "REC-2026-0042",
+          codigoSeguimiento: "REC-2026-0042",
+          tipo: "RECLAMO",
+          estado: "EN_PROCESO",
+          motivo: "ATENCION_INADECUADA",
+          fechaRegistro: "2026-11-20T10:00:00Z",
+          fechaLimiteSLA: "2026-12-10",
+        },
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+
+    renderWithClient(<HistorialReclamos onPreguntarEnChat={onPreguntarEnChat} />);
+
+    const btn = await screen.findByRole("button", {
+      name: /Preguntar en el chat.*REC-2026-0042/i,
+    });
+    fireEvent.click(btn);
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(
+      "Tengo una consulta sobre mi reclamo REC-2026-0042"
+    );
+  });
+
+  it("ListaDevoluciones y ListaReclamos ocultan 'Preguntar en el chat' sin callback y lo deshabilitan si chatOcupado", () => {
+    const { unmount } = render(
+      <ListaDevoluciones
+        devoluciones={[
+          {
+            devolucionId: "DEV-1",
+            pedidoId: "PED-1",
+            tipo: "CAMBIO",
+            estado: "SOLICITADA",
+            estadoEtiqueta: "Solicitada",
+            motivo: "TALLA_INCORRECTA",
+            fecha: "2026-11-20",
+          },
+        ]}
+        onPreguntarEnChat={vi.fn()}
+        chatOcupado
+      />
+    );
+    expect(
+      (screen.getByRole("button", { name: /Preguntar en el chat.*DEV-1/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
+    unmount();
+
+    render(
+      <ListaReclamos
+        reclamos={[
+          {
+            codigoSeguimiento: "REC-1",
+            tipo: "RECLAMO",
+            motivo: "ATENCION_INADECUADA",
+            estado: "REGISTRADO",
+            estadoEtiqueta: "Registrado",
+            fecha: "2026-11-20",
+          },
+        ]}
+        onPreguntarEnChat={vi.fn()}
+        chatOcupado
+      />
+    );
+    expect(
+      (screen.getByRole("button", { name: /Preguntar en el chat.*REC-1/i }) as HTMLButtonElement).disabled
+    ).toBe(true);
   });
 });

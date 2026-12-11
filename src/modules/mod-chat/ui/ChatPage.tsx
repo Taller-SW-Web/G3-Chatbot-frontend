@@ -26,6 +26,8 @@ import {
   terminoDeBusqueda,
   type AccionClienteChat,
 } from "@/modules/mod-chat/domain/utils/accionesCliente";
+import { detalleDeBloque } from "@/modules/mod-chat/domain/utils/bloquesChat";
+import type { Bloque, BloqueDetalle, BloqueError } from "@/modules/mod-chat/domain/entities/Bloque";
 import { container } from "@/shared/di/container";
 import { MENSAJE_MAX_CARACTERES } from "@/modules/mod-chat/application/enviarMensajeUseCase";
 import { ADJUNTOS_MAX_POR_MENSAJE } from "@/modules/mod-chat/domain/entities/Adjunto";
@@ -64,6 +66,33 @@ function mensajeErrorDetalle(error: unknown): string {
   return "No pudimos cargar el detalle del producto.";
 }
 
+/** Resultado de una acción rápida: `ocupado` distingue «no se intentó» de «falló». */
+type ResultadoAccionRapida =
+  | { ok: true }
+  | { ok: false; ocupado: boolean; mensaje?: string };
+
+/**
+ * `product_id` para abrir el detalle: el del bloque `DETALLE_PRODUCTO` que devolvió
+ * el backend o, como respaldo, el que viajó en el payload de la acción.
+ */
+function productIdDelResultado(bloques: Bloque[], payload?: Record<string, unknown>): string | null {
+  const bloqueDetalle = bloques.find((bloque) => bloque.tipo === "DETALLE_PRODUCTO");
+  if (bloqueDetalle) {
+    const detalle = detalleDeBloque(bloqueDetalle as BloqueDetalle);
+    if (detalle?.product_id.trim()) return detalle.product_id;
+  }
+  const delPayload = payload?.product_id;
+  return typeof delPayload === "string" && delPayload.trim() ? delPayload.trim() : null;
+}
+
+/** Primer error del resultado REST; el detalle no se abre si el backend lo rechazó. */
+function errorDelResultado(bloques: Bloque[]): string | null {
+  const bloqueError = bloques.find((bloque) => bloque.tipo === "ERROR") as BloqueError | undefined;
+  if (!bloqueError) return null;
+  if (bloqueError.code === "PRODUCTO_NO_DISPONIBLE") return "Producto no disponible.";
+  return mensajePorCodigo(bloqueError.code);
+}
+
 /**
  * `/chat/[id]`: historial y turno en vivo de una conversación real (ADR-0021).
  * El estado del turno vive en `useChat`; esta página solo lo presenta y envía texto.
@@ -73,6 +102,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const setPrimerMensaje = useChatStore((s) => s.setPrimerMensaje);
+  const setPrimeraAccion = useChatStore((s) => s.setPrimeraAccion);
   const {
     mensajes,
     borrador,
@@ -95,8 +125,10 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [avisoAdjuntos, setAvisoAdjuntos] = useState(false);
   const [origenAdjuntos, setOrigenAdjuntos] = useState(false);
-  /** Producto cuyo detalle se pide al catálogo sin pasar por el chat/LLM. */
+  /** Producto cuyo detalle se muestra en el modal (el `product_id` lo fija la acción REST). */
   const [detalleId, setDetalleId] = useState<string | null>(null);
+  /** Error de «Agregar» visible sobre el modal; el modal no se cierra si falla. */
+  const [detalleAviso, setDetalleAviso] = useState<string | null>(null);
   const archivoAdjuntoRef = useRef<HTMLInputElement>(null);
   const camaraAdjuntoRef = useRef<HTMLInputElement>(null);
   const adjuntos = useAdjuntosChat(conversationId);
@@ -104,9 +136,11 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     queryKey: ["catalogo", "detalle", detalleId],
     queryFn: () => verDetalleProductoUseCase(container.catalogo, detalleId as string),
     enabled: detalleId != null,
+    retry: false,
   });
   const detalle: CatalogDetail | null = detalleQuery.data ?? null;
   const accionOcupadaRef = useRef(false);
+  const agregandoDetalleRef = useRef(false);
   /** Claves `mensajeId:acción:índice` ya ejecutadas; evita repetir al rehidratar. */
   const accionesClienteHechasRef = useRef<Set<string>>(new Set());
   /** Mensajes que ya existían al cargar el historial: no disparan acciones de cliente. */
@@ -127,17 +161,6 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     setErrorVisto(error);
     if (error?.status !== undefined && ultimoTexto) setComposer(ultimoTexto);
   }
-
-  // Primer mensaje que dejó Home: se envía una sola vez, con el historial ya cargado y la
-  // conversación vacía. Se consume del store antes de enviar, así que un segundo efecto
-  // (modo estricto o cambio de dependencias) no lo repite.
-  useEffect(() => {
-    if (!historialCargado) return;
-    const texto = useChatStore.getState().primerMensaje;
-    if (texto === null) return;
-    setPrimerMensaje(null);
-    if (mensajes.length === 0) void enviar(texto);
-  }, [historialCargado, mensajes.length, enviar, setPrimerMensaje]);
 
   /**
    * Las cuatro acciones de cliente las ejecuta el navegador (SPEC-05 · delta M5).
@@ -257,92 +280,177 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     (origen === "camara" ? camaraAdjuntoRef : archivoAdjuntoRef).current?.click();
   }
 
-  async function ejecutarAccionRapida(accion: AccionRapidaChat) {
-    if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) return;
-    // El detalle se resuelve contra el catálogo en el navegador: la tarjeta no viaja al LLM
-    // (RN-CNV-13). El backend sigue pudiendo emitir `DETALLE_PRODUCTO` cuando se pide por texto.
-    if (accion.id === "VER_DETALLE_PRODUCTO") {
-      const productId = String(accion.payload?.product_id ?? "").trim();
-      if (!productId) {
-        setErrorAccion("No pudimos cargar el detalle del producto.");
-        return;
+  const ejecutarAccionRapida = useCallback(
+    async (accion: AccionRapidaChat): Promise<ResultadoAccionRapida> => {
+      if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) {
+        return { ok: false, ocupado: true };
       }
-      setErrorAccion(null);
-      setDetalleId(productId);
-      return;
-    }
-    if (
-      accion.id === "BUSCAR_POR_CATEGORIA" &&
-      !String(accion.payload?.categoria ?? "").trim()
-    ) {
-      setErrorAccion(null);
-      setEligeCategoria(true);
-      return;
-    }
+      if (
+        accion.id === "BUSCAR_POR_CATEGORIA" &&
+        !String(accion.payload?.categoria ?? "").trim()
+      ) {
+        setErrorAccion(null);
+        setEligeCategoria(true);
+        return { ok: true };
+      }
 
-    if (esAccionCliente(accion.id)) {
-      if (accionOcupadaRef.current) return;
+      if (esAccionCliente(accion.id)) {
+        if (accionOcupadaRef.current) return { ok: false, ocupado: true };
+        accionOcupadaRef.current = true;
+        setPendingActionId(accion.id);
+        setErrorAccion(null);
+        try {
+          await ejecutarAccionCliente({
+            id: accion.id,
+            etiqueta: accion.etiqueta,
+            payload: accion.payload ?? {},
+            indice: 0,
+          });
+          setEligeCategoria(false);
+          return { ok: true };
+        } catch {
+          setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
+          return { ok: false, ocupado: false };
+        } finally {
+          accionOcupadaRef.current = false;
+          setPendingActionId(null);
+        }
+      }
+
       accionOcupadaRef.current = true;
       setPendingActionId(accion.id);
       setErrorAccion(null);
       try {
-        await ejecutarAccionCliente({
-          id: accion.id,
-          etiqueta: accion.etiqueta,
-          payload: accion.payload ?? {},
-          indice: 0,
+        // Toda acción de botón viaja por REST al mismo caso de uso que usa el LLM
+        // (SPEC-05 Req. 8). El detalle se abre después, con el `product_id` del resultado:
+        // la tarjeta no se resuelve en el cliente ni pasa por el LLM (RN-CNV-13).
+        const resultado = await ejecutarAccionChatUseCase(container.chat, {
+          conversacionId: conversationId,
+          accion: { tipo: accion.id, payload: accion.payload ?? {} },
         });
+        const bloques = resultado?.bloques ?? [];
+        const error = errorDelResultado(bloques);
         setEligeCategoria(false);
+        // Cart-changing actions: refresh the cart cache so the header badge matches the server.
+        if (CAMBIAN_CARRITO.has(accion.id)) {
+          void queryClient.invalidateQueries({ queryKey: ["carrito"] });
+        }
+        if (accion.id === "VER_DETALLE_PRODUCTO") {
+          const productId = productIdDelResultado(bloques, accion.payload);
+          if (error) {
+            setErrorAccion(error);
+          } else if (!productId) {
+            setErrorAccion("No pudimos cargar el detalle del producto.");
+          } else {
+            setDetalleAviso(null);
+            setDetalleId(productId);
+          }
+        }
+        // El backend ya registró el mensaje de herramienta y la respuesta: recargar
+        // el historial deja visible la acción directa en la conversación.
+        try {
+          await recargarSilencioso();
+        } catch {
+          if (!error) setErrorAccion("La acción se completó, pero no se pudo actualizar el historial.");
+        }
+        if (error) return { ok: false, ocupado: false, mensaje: error };
+        return { ok: true };
       } catch {
-        setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
+        const mensaje = "No se pudo completar la acción. Inténtalo de nuevo.";
+        setErrorAccion(mensaje);
+        return { ok: false, ocupado: false, mensaje };
       } finally {
         accionOcupadaRef.current = false;
         setPendingActionId(null);
       }
+    },
+    [conversationId, ejecutarAccionCliente, estado, queryClient, recargarSilencioso]
+  );
+
+  // Primer mensaje o acción inicial que dejó otra pantalla (Home, tarjetas, estados vacíos):
+  // se dispara una sola vez cuando el historial ya cargó y el chat puede ejecutar turnos.
+  // Si el estado está cargando/enviando o hay una acción en curso, no se consume todavía
+  // para no perderla silenciosamente; si ya había mensajes, se descarta sin ejecutar.
+  useEffect(() => {
+    if (!historialCargado) return;
+    const { primerMensaje, primeraAccion } = useChatStore.getState();
+    if (primerMensaje === null && primeraAccion === null) return;
+    if (mensajes.length > 0) {
+      if (primerMensaje !== null) setPrimerMensaje(null);
+      if (primeraAccion !== null) setPrimeraAccion(null);
       return;
     }
-
-    accionOcupadaRef.current = true;
-    setPendingActionId(accion.id);
-    setErrorAccion(null);
-    try {
-      await ejecutarAccionChatUseCase(container.chat, {
-        conversacionId: conversationId,
-        accion: { tipo: accion.id, payload: accion.payload ?? {} },
-      });
-      setEligeCategoria(false);
-      // Cart-changing actions: refresh the cart cache so the header badge matches the server.
-      if (CAMBIAN_CARRITO.has(accion.id)) {
-        void queryClient.invalidateQueries({ queryKey: ["carrito"] });
-      }
-      try {
-        await recargarSilencioso();
-      } catch {
-        setErrorAccion("La acción se completó, pero no se pudo actualizar el historial.");
-      }
-    } catch {
-      setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
-    } finally {
-      accionOcupadaRef.current = false;
-      setPendingActionId(null);
+    if (estado === "cargando" || estado === "enviando" || accionOcupada || accionOcupadaRef.current) {
+      return;
     }
-  }
+    if (primerMensaje !== null) {
+      setPrimerMensaje(null);
+      void enviar(primerMensaje);
+      return;
+    }
+    if (primeraAccion !== null) {
+      setPrimeraAccion(null);
+      void ejecutarAccionRapida({
+        id: primeraAccion.tipo,
+        etiqueta: primeraAccion.tipo,
+        payload: primeraAccion.payload ?? {},
+      });
+    }
+  }, [
+    accionOcupada,
+    ejecutarAccionRapida,
+    enviar,
+    estado,
+    historialCargado,
+    mensajes.length,
+    setPrimeraAccion,
+    setPrimerMensaje,
+  ]);
 
-  /** Agrega la variante elegida en el detalle reutilizando la acción directa del chat. */
-  function agregarDesdeDetalle(
+  /** Cierra el detalle y limpia el aviso de «Agregar» para que no reaparezca al reabrir. */
+  const cerrarDetalle = useCallback(() => {
+    setDetalleId(null);
+    setDetalleAviso(null);
+  }, []);
+
+  /**
+   * Agrega la variante elegida por REST y espera la confirmación antes de cerrar.
+   * Si el chat está ocupado o la acción falla, el modal sigue abierto con un aviso visible:
+   * el clic nunca se pierde en silencio.
+   */
+  async function agregarDesdeDetalle(
     producto: CatalogDetail,
     sel: { sku: string | null; talla: string | null; color: string | null }
   ) {
+    if (agregandoDetalleRef.current) return;
     const payload: Record<string, unknown> = { product_id: producto.product_id };
     if (sel.sku) payload.sku = sel.sku;
     if (sel.talla) payload.talla = sel.talla;
     if (sel.color) payload.color = sel.color;
-    setDetalleId(null);
-    void ejecutarAccionRapida({
-      id: "AGREGAR_AL_CARRITO",
-      etiqueta: "Agregar al carrito",
-      payload,
-    });
+
+    if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) {
+      setDetalleAviso("Espera a que termine la acción en curso para agregar el producto.");
+      return;
+    }
+
+    agregandoDetalleRef.current = true;
+    setDetalleAviso(null);
+    try {
+      const resultado = await ejecutarAccionRapida({
+        id: "AGREGAR_AL_CARRITO",
+        etiqueta: "Agregar al carrito",
+        payload,
+      });
+      if (resultado.ok) {
+        cerrarDetalle();
+      } else if (resultado.ocupado) {
+        setDetalleAviso("Espera a que termine la acción en curso para agregar el producto.");
+      } else {
+        setDetalleAviso(resultado.mensaje ?? "No se pudo agregar el producto. Inténtalo de nuevo.");
+      }
+    } finally {
+      agregandoDetalleRef.current = false;
+    }
   }
 
   if (historialFallido(estado, error)) {
@@ -400,7 +508,13 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
                 payload: { categoria },
               }))}
               busy={bloqueado}
-              onAccion={bloqueado ? undefined : ejecutarAccionRapida}
+              onAccion={
+                bloqueado
+                  ? undefined
+                  : (accion) => {
+                      void ejecutarAccionRapida(accion);
+                    }
+              }
             />
           </div>
         )}
@@ -488,10 +602,14 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         </div>
       </div>
       {detalleId != null && detalle == null && (
-        <ModalShell title="Detalle de producto" onClose={() => setDetalleId(null)}>
+        <ModalShell title="Detalle de producto" onClose={cerrarDetalle}>
           {detalleQuery.isError ? (
             <>
-              <p data-testid="detalle-error" className="text-[13px] text-text-secondary">
+              <p
+                data-testid="detalle-error"
+                role="alert"
+                className="text-[13px] text-text-secondary"
+              >
                 {mensajeErrorDetalle(detalleQuery.error)}
               </p>
               <button
@@ -502,7 +620,11 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
               </button>
             </>
           ) : (
-            <p data-testid="detalle-cargando" className="text-[13px] text-text-secondary">
+            <p
+              data-testid="detalle-cargando"
+              role="status"
+              className="text-[13px] text-text-secondary"
+            >
               Cargando detalle…
             </p>
           )}
@@ -511,10 +633,28 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       {detalleId != null && detalle != null && (
         <ProductDetailModal
           p={detalle}
-          onClose={() => setDetalleId(null)}
-          onAdd={(sel) => agregarDesdeDetalle(detalle, sel)}
+          onClose={cerrarDetalle}
+          onAdd={(sel) => void agregarDesdeDetalle(detalle, sel)}
           consultarDisponibilidad={consultarDisponibilidadDetalle}
         />
+      )}
+      {detalleId != null && pendingActionId === "AGREGAR_AL_CARRITO" && !detalleAviso && (
+        <p
+          data-testid="detalle-agregando"
+          role="status"
+          className="fixed inset-x-4 bottom-4 z-50 rounded-md border border-border-default bg-white p-3 text-[13px] text-text-secondary shadow-lg"
+        >
+          Agregando al carrito…
+        </p>
+      )}
+      {detalleAviso && (
+        <p
+          data-testid="detalle-aviso"
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-50 rounded-md border border-error-default bg-error-background p-3 text-[13px] text-error-strong shadow-lg"
+        >
+          {detalleAviso}
+        </p>
       )}
       {avisoAdjuntos && (
         <AttachmentPrivacyNotice

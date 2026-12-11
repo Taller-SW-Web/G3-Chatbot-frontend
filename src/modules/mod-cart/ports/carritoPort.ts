@@ -1,6 +1,9 @@
 /** Contrato REST del carrito (SPEC-10, SPEC-11, SPEC-13). */
 
-/** Línea del carrito tal como la expone `GET /carrito` (contratos §2.4). */
+/**
+ * Línea del carrito tal como la expone `GET /carrito` (contratos §2.4).
+ * Los campos de oferta son opcionales: sin ellos se pinta `precio` (compatibilidad).
+ */
 export type LineaCarritoBackend = {
   item_id: string;
   sku: string;
@@ -8,6 +11,14 @@ export type LineaCarritoBackend = {
   variante?: string | null;
   cantidad: number;
   precio: number;
+  /** Precio de lista; solo llega cuando hay oferta. */
+  precio_regular?: number | null;
+  /** Precio efectivo de la línea; si falta, se usa `precio`. */
+  precio_final?: number | null;
+  /** Ahorro porcentual ya calculado por el backend (sin reglas en el front). */
+  ahorro_pct?: number | null;
+  /** Fin de vigencia de la oferta (ISO 8601 con zona horaria). */
+  oferta_hasta?: string | null;
   disponible: boolean;
   imagen?: string | null;
   nota?: string | null;

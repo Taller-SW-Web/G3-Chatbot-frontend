@@ -57,13 +57,13 @@ export function OrderSuccessPage() {
         </p>
         <button
           onClick={() => router.push("/pedidos")}
-          className="wf-btn w-full max-w-xs py-3 text-sm font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover"
+          className="wf-btn w-full px-4 py-3 text-sm font-bold tracking-wide whitespace-nowrap bg-action-primary text-surface-ink hover:bg-action-primary-hover"
         >
           VER MIS PEDIDOS
         </button>
         <button
           onClick={() => router.push("/")}
-          className="wf-btn w-full max-w-xs py-3 text-sm font-bold tracking-wide bg-white border border-border-default"
+          className="wf-btn w-full px-4 py-3 text-sm font-bold tracking-wide whitespace-nowrap bg-white border border-border-default"
         >
           SEGUIR COMPRANDO
         </button>

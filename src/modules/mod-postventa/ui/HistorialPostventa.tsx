@@ -57,7 +57,17 @@ export function humanizarEstado(estado: string): string {
 }
 
 /** Pestaña Reembolso/Cambio del historial de pedidos (SPEC-22). */
-export function HistorialDevoluciones() {
+export function HistorialDevoluciones({
+  onPreguntarEnChat,
+  onConsultarAsistente,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre la solicitud (RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva con acción directa desde el estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const devoluciones = useQuery({
     queryKey: ["devoluciones", "historial"],
@@ -102,29 +112,46 @@ export function HistorialDevoluciones() {
           </div>
           <button
             type="button"
-            onClick={() => router.push("/")}
-            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+            disabled={chatOcupado}
+            onClick={() =>
+              onConsultarAsistente ? onConsultarAsistente("MIS_DEVOLUCIONES") : router.push("/")
+            }
+            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             CONSULTAR CON EL ASISTENTE
           </button>
         </div>
       )}
-      <ListaDevoluciones devoluciones={(devoluciones.data?.items ?? []).map((d) => ({
-        devolucionId: d.devolucionId,
-        pedidoId: d.pedidoId,
-        tipo: d.tipo,
-        estado: d.estado,
-        estadoEtiqueta: humanizarEstado(d.estado),
-        motivo: d.motivo,
-        fecha: formatDate(d.fechaRegistro),
-        estadoReembolso: d.estadoReembolso ?? undefined,
-      }))} />
+      <ListaDevoluciones
+        devoluciones={(devoluciones.data?.items ?? []).map((d) => ({
+          devolucionId: d.devolucionId,
+          pedidoId: d.pedidoId,
+          tipo: d.tipo,
+          estado: d.estado,
+          estadoEtiqueta: humanizarEstado(d.estado),
+          motivo: d.motivo,
+          fecha: formatDate(d.fechaRegistro),
+          estadoReembolso: d.estadoReembolso ?? undefined,
+        }))}
+        onPreguntarEnChat={onPreguntarEnChat}
+        chatOcupado={chatOcupado}
+      />
     </div>
   );
 }
 
 /** Pestaña Reclamos del historial de pedidos (SPEC-20). */
-export function HistorialReclamos() {
+export function HistorialReclamos({
+  onPreguntarEnChat,
+  onConsultarAsistente,
+  chatOcupado = false,
+}: {
+  /** Abre una conversación nueva sobre el reclamo (RN-CNV-31). */
+  onPreguntarEnChat?: (mensaje: string) => void;
+  /** Abre una conversación nueva con acción directa desde el estado vacío (SPEC-05 Req. 13, #253). */
+  onConsultarAsistente?: (accion: string) => void;
+  chatOcupado?: boolean;
+} = {}) {
   const router = useRouter();
   const reclamos = useQuery({
     queryKey: ["reclamos", "historial"],
@@ -169,23 +196,30 @@ export function HistorialReclamos() {
           </div>
           <button
             type="button"
-            onClick={() => router.push("/")}
-            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2"
+            disabled={chatOcupado}
+            onClick={() =>
+              onConsultarAsistente ? onConsultarAsistente("MIS_RECLAMOS") : router.push("/")
+            }
+            className="wf-btn px-6 py-2.5 text-[12px] font-bold bg-action-primary text-surface-ink hover:bg-action-primary-hover active:scale-95 transition-all shadow-sm rounded-sm tracking-wide uppercase mt-1 inline-flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             CONSULTAR CON EL ASISTENTE
           </button>
         </div>
       )}
-      <ListaReclamos reclamos={(reclamos.data?.items ?? []).map((r) => ({
-        codigoSeguimiento: r.codigoSeguimiento,
-        fecha: formatDate(r.fechaRegistro),
-        pedidoId: r.pedidoId,
-        tipo: r.tipo,
-        motivo: r.motivo,
-        estado: r.estado,
-        estadoEtiqueta: humanizarEstado(r.estado),
-        fechaLimiteSLA: r.fechaLimiteSLA ? formatDate(r.fechaLimiteSLA) : null,
-      }))} />
+      <ListaReclamos
+        reclamos={(reclamos.data?.items ?? []).map((r) => ({
+          codigoSeguimiento: r.codigoSeguimiento,
+          fecha: formatDate(r.fechaRegistro),
+          pedidoId: r.pedidoId,
+          tipo: r.tipo,
+          motivo: r.motivo,
+          estado: r.estado,
+          estadoEtiqueta: humanizarEstado(r.estado),
+          fechaLimiteSLA: r.fechaLimiteSLA ? formatDate(r.fechaLimiteSLA) : null,
+        }))}
+        onPreguntarEnChat={onPreguntarEnChat}
+        chatOcupado={chatOcupado}
+      />
     </div>
   );
 }

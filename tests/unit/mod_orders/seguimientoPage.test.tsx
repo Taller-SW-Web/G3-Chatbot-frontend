@@ -19,11 +19,11 @@ vi.mock("@/shared/di/container", () => ({
   },
 }));
 
-function renderPage() {
+function renderPage(props?: { onPreguntarEnChat?: (mensaje: string) => void; chatOcupado?: boolean }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SeguimientoPage />
+      <SeguimientoPage {...props} />
     </QueryClientProvider>
   );
 }
@@ -76,15 +76,34 @@ describe("SeguimientoPage", () => {
     expect(screen.getByText(/Consultando el seguimiento/)).toBeDefined();
   });
 
-  it("muestra los datos y los hitos del despacho", async () => {
+  it("muestra los datos, los hitos y abre el chat con el mensaje contextual de seguimiento", async () => {
+    const onPreguntarEnChat = vi.fn();
     params.value = new URLSearchParams("pedidoId=PED-2026-00002");
-    renderPage();
+    renderPage({ onPreguntarEnChat });
 
     expect(await screen.findByText(/Pedido PED-2026-00002/)).toBeDefined();
     expect(screen.getByText(/Miraflores/)).toBeDefined();
     expect(screen.getByText("Recibido en centro de despacho")).toBeDefined();
     expect(screen.getByText("En camino")).toBeDefined();
-    expect((screen.getByRole("button", { name: /Preguntar en el chat/ }) as HTMLButtonElement).disabled).toBe(true);
+
+    const btn = screen.getByRole("button", { name: /Preguntar en el chat/i }) as HTMLButtonElement;
+    expect(btn.disabled).toBe(false);
+    fireEvent.click(btn);
+    expect(onPreguntarEnChat).toHaveBeenCalledWith(
+      "Tengo una consulta sobre el seguimiento de mi pedido PED-2026-00002"
+    );
+  });
+
+  it("oculta 'Preguntar en el chat' cuando no recibe callback y lo deshabilita si chatOcupado", async () => {
+    params.value = new URLSearchParams("pedidoId=PED-2026-00002");
+    const { unmount } = renderPage();
+    expect(await screen.findByText(/Pedido PED-2026-00002/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /Preguntar en el chat/i })).toBeNull();
+    unmount();
+
+    renderPage({ onPreguntarEnChat: vi.fn(), chatOcupado: true });
+    expect(await screen.findByText(/Pedido PED-2026-00002/)).toBeDefined();
+    expect((screen.getByRole("button", { name: /Preguntar en el chat/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("muestra el fallback cuando el despacho aún no tiene detalle", async () => {
