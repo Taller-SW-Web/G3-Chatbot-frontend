@@ -61,7 +61,16 @@
      Breakpoints: base 320–639, sm 640, md 768, lg 1024, xl 1200. */
   --container-app: 1200px;
 
-  /* Spacing (escala 4px — usar xs/sm/md/lg/xl, sin arbitrarios) */
+  /* Spacing: escala de 4 px que consumen `gap-*`, `padding-*`, `margin-*`
+     (p. ej. `gap-md` = 16 px). No son tokens de ancho.
+     OJO Tailwind v4: `--spacing-*` también alimenta las utilidades de ancho,
+     así que `max-w-xs` compila a `max-width: var(--spacing-xs)` = 4 px (igual
+     con sm/md/lg/xl) en lugar de la escala de contenedores. No es una escala
+     de ancho.
+     Regla: prohibido `max-w-*` o `w-*` con sufijo xs/sm/md/lg/xl. Para anchos
+     usar valores explícitos (`max-w-[320px]`), `max-w-app` (--container-app,
+     1200 px) o la escala real de Tailwind (`max-w-3xl`, `w-48`).
+     Guard ejecutable: tests/unit/shared/spacingWidthTokens.test.ts. */
   --spacing-xs: 4px;
   --spacing-sm: 8px;
   --spacing-md: 16px;
