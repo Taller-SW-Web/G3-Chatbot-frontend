@@ -24,7 +24,7 @@ export type DevolucionFormPayload = DevolucionInput & {
 const MAX_EVIDENCIAS = 3;
 
 /**
- * SPEC-21: líneas múltiples, tipo cambio/devolución, 6 motivos, descripción,
+ * SPEC-21: productos múltiples, tipo cambio/devolución, 6 motivos, descripción,
  * evidencias (hasta 3 archivos JPG/PNG/WEBP/PDF ≤ 5MB) con vista previa y selección de variante.
  */
 export function DevolucionForm({
@@ -186,7 +186,7 @@ export function DevolucionForm({
           setValue("linea", e.target.value);
           setSelectedLineas({ [e.target.value]: 1 });
         }}
-        aria-label="Línea a devolver"
+        aria-label="Producto a devolver"
         className="wf-input px-3 py-2.5 text-sm"
       >
         {normalizedLineas.map((l) => (
@@ -198,7 +198,7 @@ export function DevolucionForm({
 
       {normalizedLineas.length > 1 && (
         <div className="flex flex-col gap-2 rounded-md border border-border-default bg-surface-cloud-subtle p-2.5">
-          <span className="text-[12px] font-bold text-text-secondary">Seleccionar líneas del pedido</span>
+          <span className="text-[12px] font-bold text-text-secondary">Seleccionar productos del pedido</span>
           {normalizedLineas.map((l) => {
             const isSelected = Boolean(selectedLineas[l.productoId]);
             const qty = selectedLineas[l.productoId] ?? 1;
