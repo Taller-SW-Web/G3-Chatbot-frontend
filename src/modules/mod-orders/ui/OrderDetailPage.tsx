@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, TruckIcon, XIcon } from "@/shared/ui/icons";
+import { CheckIcon, FileAlertIcon, TruckIcon, XIcon } from "@/shared/ui/icons";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { container } from "@/shared/di/container";
 import { httpStatus, problemCode } from "@/shared/api/httpError";
@@ -305,6 +305,20 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
       </section>
 
       {data.estado === "ENTREGADO" && !data.csatEnviado ? csatSlot ?? null : null}
+
+      {/* frontend#254: acceso visible al Libro de Reclamaciones desde el pedido
+          (RN-RCL-01). Un pedido sin pagar (CREADO) aún no tiene compra que reclamar;
+          Ventas valida el resto de casos al registrar (SPEC-19 Req. 4). */}
+      {data.estado !== "CREADO" ? (
+        <button
+          type="button"
+          onClick={() => router.push(`/reclamo?pedidoId=${encodeURIComponent(data.pedidoId)}`)}
+          className="wf-btn py-2.5 px-3 text-[12px] font-bold bg-white border border-border-default text-text-primary hover:bg-surface-cloud inline-flex items-center justify-center gap-1.5"
+        >
+          <FileAlertIcon size={16} className="shrink-0" />
+          CREAR RECLAMO
+        </button>
+      ) : null}
 
       <button
         onClick={() => router.push("/pedidos")}

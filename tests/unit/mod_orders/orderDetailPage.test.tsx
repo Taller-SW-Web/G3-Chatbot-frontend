@@ -116,6 +116,22 @@ describe("OrderDetailPage", () => {
     expect(screen.queryByText("Slot CSAT")).toBeNull();
   });
 
+  it("ofrece Crear reclamo en el detalle y abre el formulario con el pedido (frontend#254)", async () => {
+    obtenerPedido.mockResolvedValue({ ...PEDIDO, estado: "PAGADO", estadoEtiqueta: "Pago confirmado" });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "CREAR RECLAMO" }));
+    expect(push).toHaveBeenCalledWith("/reclamo?pedidoId=PED-2026-00002");
+  });
+
+  it("no ofrece Crear reclamo para un pedido pendiente de pago", async () => {
+    obtenerPedido.mockResolvedValue({ ...PEDIDO, estado: "CREADO", estadoEtiqueta: "Pendiente de pago" });
+    renderPage();
+
+    expect(await screen.findByText("Pedido PED-2026-00002")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "CREAR RECLAMO" })).toBeNull();
+  });
+
   it("no muestra el slot CSAT cuando el cliente ya calificó la entrega", async () => {
     obtenerPedido.mockResolvedValue({ ...PEDIDO, csatEnviado: true });
     renderPage(<p>Slot CSAT</p>);
