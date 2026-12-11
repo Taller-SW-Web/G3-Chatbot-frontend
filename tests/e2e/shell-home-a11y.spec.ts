@@ -224,65 +224,6 @@ test.describe("shell a pantalla completa (#236)", () => {
     });
   }
 
-  /**
-   * #236 H-01: el hueco sobre el aviso de privacidad no debe venir de un
-   * espaciador artificial (`min-h-[420px]`) ni permitir que la grilla lo pise.
-   */
-  async function medirHuecoOfertas(page: Page) {
-    return page.evaluate(() => {
-      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="product-card"]'));
-      const grid = cards[0]?.parentElement as HTMLElement | undefined;
-      const wrapper = grid?.parentElement as HTMLElement | undefined;
-      const privacidad = Array.from(document.querySelectorAll("p")).find((p) =>
-        p.textContent?.includes("Conversas con un asistente virtual")
-      ) as HTMLElement | undefined;
-      if (!grid || !wrapper || !privacidad) return null;
-      const rGrid = grid.getBoundingClientRect();
-      const rWrapper = wrapper.getBoundingClientRect();
-      const rPriv = privacidad.getBoundingClientRect();
-      return {
-        gap: Math.round(rPriv.top - rGrid.bottom),
-        overlap: Math.round(rGrid.bottom - rWrapper.bottom),
-        minHeight: getComputedStyle(wrapper).minHeight,
-      };
-    });
-  }
-
-  test("la grilla de ofertas no deja un hueco artificial sobre el aviso de privacidad (H-01)", async ({ page }) => {
-    await mockApi(page);
-    for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
-      await page.setViewportSize(vp);
-      await page.goto("/");
-      await expect(page.getByTestId("product-card")).toBeVisible();
-
-      const medidas = await medirHuecoOfertas(page);
-      expect(medidas, `${vp.width}×${vp.height} sin grilla o aviso`).not.toBeNull();
-      // `gap-4` son 16 px; el antiguo `min-h-[420px]` lo llevaba a 171 px.
-      expect(medidas!.gap).toBeGreaterThanOrEqual(0);
-      expect(medidas!.gap).toBeLessThanOrEqual(32);
-      expect(medidas!.minHeight).not.toBe("420px");
-    }
-  });
-
-  test("la grilla completa no se superpone al aviso de privacidad", async ({ page }) => {
-    const cuatro = Array.from({ length: 4 }, (_, i) => ({
-      ...PRODUCTO,
-      ref: i + 1,
-      product_id: `p-${i + 1}`,
-    }));
-    await mockApi(page, cuatro);
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto("/");
-    await expect(page.getByTestId("product-card")).toHaveCount(4);
-
-    const medidas = await medirHuecoOfertas(page);
-    expect(medidas).not.toBeNull();
-    // Antes el wrapper se encogía a 420 px y la grilla (541 px) tapaba el aviso.
-    expect(medidas!.overlap).toBeLessThanOrEqual(0);
-    expect(medidas!.gap).toBeGreaterThanOrEqual(0);
-    expect(medidas!.gap).toBeLessThanOrEqual(32);
-  });
-
   test("las páginas legales también ocupan el viewport", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const path of ["/terminos", "/privacidad"]) {

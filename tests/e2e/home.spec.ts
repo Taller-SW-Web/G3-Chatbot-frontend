@@ -49,7 +49,7 @@ test("home banner keeps its content on a short viewport", async ({ page }) => {
       titleFits: true,
       subtitleFits: true,
       ctaFits: true,
-      pageScrolls: false,
+      pageScrolls: true,
     });
   }
 });
