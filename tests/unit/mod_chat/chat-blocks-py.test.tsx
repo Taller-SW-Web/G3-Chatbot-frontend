@@ -169,6 +169,7 @@ describe("renderer de bloques de pedidos y postventa (delta M5)", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "VER RECLAMO" })[0]);
     expect(onAction).toHaveBeenCalledWith({ id: "CONSULTAR_RECLAMO", etiqueta: "Ver reclamo", payload: { codigoSeguimiento: "REC-2026-0042" } });
+    expect(screen.queryByRole("button", { name: /Preguntar en el chat/i })).toBeNull();
   });
 
   it("ESTADO_RECLAMO respeta textualmente respuestaVisibleCliente", () => {
@@ -219,6 +220,7 @@ describe("renderer de bloques de pedidos y postventa (delta M5)", () => {
 
     fireEvent.click(screen.getAllByRole("button", { name: "VER SOLICITUD" })[1]);
     expect(onAction).toHaveBeenCalledWith({ id: "CONSULTAR_DEVOLUCION", etiqueta: "Ver solicitud", payload: { devolucionId: "DEV-2026-0050" } });
+    expect(screen.queryByRole("button", { name: /Preguntar en el chat/i })).toBeNull();
   });
 
   it("ESTADO_DEVOLUCION muestra la resolución y el reembolso sin reformular", () => {

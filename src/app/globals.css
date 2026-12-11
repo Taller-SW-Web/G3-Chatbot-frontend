@@ -57,6 +57,10 @@
   --font-display: "Oswald", "Arial Narrow", sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
 
+  /* Layout: ancho máximo de lectura en tablet/escritorio (mobile-first).
+     Breakpoints: base 320–639, sm 640, md 768, lg 1024, xl 1200. */
+  --container-app: 1200px;
+
   /* Spacing (escala 4px — usar xs/sm/md/lg/xl, sin arbitrarios) */
   --spacing-xs: 4px;
   --spacing-sm: 8px;
@@ -81,11 +85,9 @@ html {
 }
 
 body {
-  background-color: #14100b;
-  background-image:
-    radial-gradient(circle at 50% -80px, rgba(195, 229, 4, 0.08), transparent 55%),
-    radial-gradient(rgba(247, 245, 240, 0.07) 1px, transparent 1.5px);
-  background-size: auto, 22px 22px;
+  /* La app ocupa el viewport: sin fondo exterior ni marco decorativo. */
+  min-height: 100dvh;
+  background-color: var(--color-surface-cloud);
   color: var(--color-text-primary);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -124,25 +126,37 @@ button {
   }
 }
 
-/* ————— Phone (solo celular 430px, centrado) ————— */
+/* ————— App shell a pantalla completa (mobile-first) —————
+ * Base (320–639): una columna fluida, 100 % del viewport y alto `dvh` con
+ * fallback `vh` para encogerse con el teclado virtual. Sin bisel, radios,
+ * borde ni sombra. `sm/md/lg/xl` (Tailwind) ajustan el chrome y `--container-app`
+ * (1200 px) acota la lectura en escritorio.
+ *
+ * `.wf-phone` es el alias que aún usan /terminos y /privacidad (mod-auth):
+ * comparte el layout a pantalla completa para no tocar el módulo.
+ */
+.app-shell,
 .wf-phone {
   width: 100%;
-  max-width: 430px;
-  /* Se encoge con el viewport (teclado virtual incluido); nunca tapa el compositor. */
-  height: min(880px, calc(100dvh - 2rem));
-  min-height: min(600px, calc(100dvh - 2rem));
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
   background: var(--color-surface-cloud);
   color: var(--color-text-primary);
-  border-radius: 36px;
   overflow: hidden;
   position: relative;
   display: flex;
   flex-direction: column;
   font-variant-numeric: tabular-nums;
-  border: 2px solid #000;
-  box-shadow:
-    0 0 0 6px rgba(247, 245, 240, 0.06),
-    0 30px 80px rgba(0, 0, 0, 0.55);
+}
+
+/* El header oscuro va a sangre; el contenido se centra con el ancho de lectura. */
+.app-shell > main,
+.wf-phone > main {
+  width: 100%;
+  max-width: var(--container-app, 1200px);
+  margin-inline: auto;
 }
 
 @layer components {

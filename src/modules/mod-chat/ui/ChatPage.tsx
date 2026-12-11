@@ -48,6 +48,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const setPrimerMensaje = useChatStore((s) => s.setPrimerMensaje);
+  const setPrimeraAccion = useChatStore((s) => s.setPrimeraAccion);
   const {
     mensajes,
     borrador,
@@ -96,17 +97,6 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     setErrorVisto(error);
     if (error?.status !== undefined && ultimoTexto) setComposer(ultimoTexto);
   }
-
-  // Primer mensaje que dejó Home: se envía una sola vez, con el historial ya cargado y la
-  // conversación vacía. Se consume del store antes de enviar, así que un segundo efecto
-  // (modo estricto o cambio de dependencias) no lo repite.
-  useEffect(() => {
-    if (!historialCargado) return;
-    const texto = useChatStore.getState().primerMensaje;
-    if (texto === null) return;
-    setPrimerMensaje(null);
-    if (mensajes.length === 0) void enviar(texto);
-  }, [historialCargado, mensajes.length, enviar, setPrimerMensaje]);
 
   /**
    * Las cuatro acciones de cliente las ejecuta el navegador (SPEC-05 · delta M5).
@@ -226,31 +216,59 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     (origen === "camara" ? camaraAdjuntoRef : archivoAdjuntoRef).current?.click();
   }
 
-  async function ejecutarAccionRapida(accion: AccionRapidaChat) {
-    if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) return;
-    if (
-      accion.id === "BUSCAR_POR_CATEGORIA" &&
-      !String(accion.payload?.categoria ?? "").trim()
-    ) {
-      setErrorAccion(null);
-      setEligeCategoria(true);
-      return;
-    }
+  const ejecutarAccionRapida = useCallback(
+    async (accion: AccionRapidaChat) => {
+      if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) return;
+      if (
+        accion.id === "BUSCAR_POR_CATEGORIA" &&
+        !String(accion.payload?.categoria ?? "").trim()
+      ) {
+        setErrorAccion(null);
+        setEligeCategoria(true);
+        return;
+      }
 
-    if (esAccionCliente(accion.id)) {
-      if (accionOcupadaRef.current) return;
+      if (esAccionCliente(accion.id)) {
+        if (accionOcupadaRef.current) return;
+        accionOcupadaRef.current = true;
+        setPendingActionId(accion.id);
+        setErrorAccion(null);
+        try {
+          await ejecutarAccionCliente({
+            id: accion.id,
+            etiqueta: accion.etiqueta,
+            payload: accion.payload ?? {},
+            indice: 0,
+          });
+          setEligeCategoria(false);
+        } catch {
+          setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
+        } finally {
+          accionOcupadaRef.current = false;
+          setPendingActionId(null);
+        }
+        return;
+      }
+
       accionOcupadaRef.current = true;
       setPendingActionId(accion.id);
       setErrorAccion(null);
       setAccionFallida(false);
       try {
-        await ejecutarAccionCliente({
-          id: accion.id,
-          etiqueta: accion.etiqueta,
-          payload: accion.payload ?? {},
-          indice: 0,
+        await ejecutarAccionChatUseCase(container.chat, {
+          conversacionId: conversationId,
+          accion: { tipo: accion.id, payload: accion.payload ?? {} },
         });
         setEligeCategoria(false);
+        // Cart-changing actions: refresh the cart cache so the header badge matches the server.
+        if (CAMBIAN_CARRITO.has(accion.id)) {
+          void queryClient.invalidateQueries({ queryKey: ["carrito"] });
+        }
+        try {
+          await recargarSilencioso();
+        } catch {
+          setErrorAccion("La acción se completó, pero no se pudo actualizar el historial.");
+        }
       } catch {
         setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
         setAccionFallida(true);
@@ -258,36 +276,49 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         accionOcupadaRef.current = false;
         setPendingActionId(null);
       }
+    },
+    [conversationId, ejecutarAccionCliente, estado, queryClient, recargarSilencioso]
+  );
+
+  // Primer mensaje o acción inicial que dejó otra pantalla (Home, tarjetas, estados vacíos):
+  // se dispara una sola vez cuando el historial ya cargó y el chat puede ejecutar turnos.
+  // Si el estado está cargando/enviando o hay una acción en curso, no se consume todavía
+  // para no perderla silenciosamente; si ya había mensajes, se descarta sin ejecutar.
+  useEffect(() => {
+    if (!historialCargado) return;
+    const { primerMensaje, primeraAccion } = useChatStore.getState();
+    if (primerMensaje === null && primeraAccion === null) return;
+    if (mensajes.length > 0) {
+      if (primerMensaje !== null) setPrimerMensaje(null);
+      if (primeraAccion !== null) setPrimeraAccion(null);
       return;
     }
-
-    accionOcupadaRef.current = true;
-    setPendingActionId(accion.id);
-    setErrorAccion(null);
-    setAccionFallida(false);
-    try {
-      await ejecutarAccionChatUseCase(container.chat, {
-        conversacionId: conversationId,
-        accion: { tipo: accion.id, payload: accion.payload ?? {} },
-      });
-      setEligeCategoria(false);
-      // Cart-changing actions: refresh the cart cache so the header badge matches the server.
-      if (CAMBIAN_CARRITO.has(accion.id)) {
-        void queryClient.invalidateQueries({ queryKey: ["carrito"] });
-      }
-      try {
-        await recargarSilencioso();
-      } catch {
-        setErrorAccion("La acción se completó, pero no se pudo actualizar el historial.");
-      }
-    } catch {
-      setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
-      setAccionFallida(true);
-    } finally {
-      accionOcupadaRef.current = false;
-      setPendingActionId(null);
+    if (estado === "cargando" || estado === "enviando" || accionOcupada || accionOcupadaRef.current) {
+      return;
     }
-  }
+    if (primerMensaje !== null) {
+      setPrimerMensaje(null);
+      void enviar(primerMensaje);
+      return;
+    }
+    if (primeraAccion !== null) {
+      setPrimeraAccion(null);
+      void ejecutarAccionRapida({
+        id: primeraAccion.tipo,
+        etiqueta: primeraAccion.tipo,
+        payload: primeraAccion.payload ?? {},
+      });
+    }
+  }, [
+    accionOcupada,
+    ejecutarAccionRapida,
+    enviar,
+    estado,
+    historialCargado,
+    mensajes.length,
+    setPrimeraAccion,
+    setPrimerMensaje,
+  ]);
 
   if (historialFallido(estado, error)) {
     return (

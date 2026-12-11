@@ -26,6 +26,9 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // El shell ocupa toda la pantalla; el badge de Next en desarrollo queda sobre el
+  // compositor (botón Adjuntar) y rompe el E2E. Se oculta sin silenciar errores.
+  devIndicators: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

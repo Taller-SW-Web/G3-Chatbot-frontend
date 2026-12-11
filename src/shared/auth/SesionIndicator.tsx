@@ -15,7 +15,7 @@ export function SesionIndicator() {
   if (!cliente) {
     return (
       <button onClick={() => setAuthOpen(true)}
-        className="wf-btn px-4 py-2 text-[12px] font-bold bg-action-primary text-surface-ink">
+        className="wf-btn min-h-10 shrink-0 whitespace-nowrap px-2.5 py-2 text-[11px] font-bold bg-action-primary text-surface-ink sm:px-4 sm:text-[12px]">
         INICIAR SESIÓN
       </button>
     );
@@ -32,7 +32,7 @@ export function SesionIndicator() {
   return (
     <div className="relative">
       <button aria-label="Abrir menú de cuenta" onClick={() => setAbierto((v) => !v)}
-        className="w-10 h-10 rounded-full bg-action-primary text-surface-ink font-bold flex items-center justify-center">
+        className="w-10 h-10 shrink-0 rounded-full bg-action-primary text-surface-ink font-bold flex items-center justify-center">
         {inicial}
       </button>
       {abierto && (

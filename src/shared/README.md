@@ -13,7 +13,7 @@ Un módulo puede importarla libremente; ella solo importa módulos por su `publi
 | `di/` | Composition root (`container`) y `queryClient` |
 | `security/` | `sanitize`, CSP y colector de reportes (`csp-report`) |
 | `testing/` | `setup.ts` de Vitest y fixtures compartidos |
-| `ui/` | Iconos, `BrandLogo`, `StatusBadge`, `BloqueError`, `BotonVolver`, `QueryProvider` y `ui/shell/AppShell` |
+| `ui/` | Iconos, `BrandLogo`, `StatusBadge`, `BloqueError`, `BotonVolver`, `QueryProvider` y `ui/shell/AppShell` (chrome a pantalla completa) + `ui/shell/LegalLinks` (pie legal del inicio) |
 
 ## Excepciones de composición
 
