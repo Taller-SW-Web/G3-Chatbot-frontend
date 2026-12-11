@@ -31,7 +31,6 @@ export type {
   PedidoDetalle,
   PedidoEnvio,
   PedidoLinea,
-  PedidoPago,
   PedidoResumen,
   PedidosPort,
   ReenvioConfirmacion,

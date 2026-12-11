@@ -147,6 +147,63 @@ describe("OrderDetailPage", () => {
     expect(screen.getAllByText("S/ 292.40")).toHaveLength(2);
   });
 
+  it("usa el verde AA en el descuento", async () => {
+    obtenerPedido.mockResolvedValue({
+      ...PEDIDO,
+      total: 292.4,
+      pago: { subtotal: 312.4, descuentoCupon: 20, total: 292.4 },
+    });
+    renderPage();
+
+    expect(await screen.findByText("Pedido PED-2026-00002")).toBeDefined();
+    const descuento = screen.getByText("- S/ 20.00");
+    expect(descuento.className).toContain("text-success-strong");
+    expect(descuento.className).not.toContain("text-success-default");
+  });
+
+  it("acepta el desglose serializado como string", async () => {
+    obtenerPedido.mockResolvedValue({
+      ...PEDIDO,
+      total: 292.4,
+      pago: { subtotal: "299.90", descuentoCupon: "20.00", costoEnvio: "12.50", total: "292.40" },
+    });
+    renderPage();
+
+    expect(await screen.findByText("Pedido PED-2026-00002")).toBeDefined();
+    const resumen = screen.getByRole("region", { name: "Resumen de pago" });
+    expect(within(resumen).getByText("S/ 299.90")).toBeDefined();
+    expect(within(resumen).getByText("- S/ 20.00")).toBeDefined();
+    expect(within(resumen).getByText("S/ 12.50")).toBeDefined();
+    expect(within(resumen).getByText("S/ 292.40")).toBeDefined();
+  });
+
+  it("no duplica el total de la cabecera cuando pago solo trae total", async () => {
+    obtenerPedido.mockResolvedValue({
+      ...PEDIDO,
+      pago: { total: 312.4 },
+    });
+    renderPage();
+
+    expect(await screen.findByText("Pedido PED-2026-00002")).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Resumen de pago" })).toBeNull();
+    expect(screen.getAllByText("S/ 312.40")).toHaveLength(1);
+  });
+
+  it("muestra el desglose parcial sin inventar el total", async () => {
+    obtenerPedido.mockResolvedValue({
+      ...PEDIDO,
+      pago: { subtotal: 312.4, descuentoCupon: 20 },
+    });
+    renderPage();
+
+    expect(await screen.findByText("Pedido PED-2026-00002")).toBeDefined();
+    const resumen = screen.getByRole("region", { name: "Resumen de pago" });
+    expect(within(resumen).getByText("Subtotal")).toBeDefined();
+    expect(within(resumen).getByText("Descuento")).toBeDefined();
+    expect(within(resumen).queryByText("Total")).toBeNull();
+    expect(within(resumen).queryByText("Envío")).toBeNull();
+  });
+
   it("omite descuento y envío cuando vienen en cero", async () => {
     obtenerPedido.mockResolvedValue({
       ...PEDIDO,
