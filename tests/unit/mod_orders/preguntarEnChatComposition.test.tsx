@@ -8,6 +8,7 @@ import { useChatStore } from "@/shared/auth/chatStore";
 
 const h = vi.hoisted(() => ({
   push: vi.fn(),
+  replace: vi.fn(),
   params: new URLSearchParams("pedidoId=PED-2026-00891"),
   listarPedidos: vi.fn(),
   obtenerSeguimientoPedido: vi.fn(),
@@ -17,7 +18,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: h.push }),
+  useRouter: () => ({ push: h.push, replace: h.replace }),
   useSearchParams: () => h.params,
 }));
 

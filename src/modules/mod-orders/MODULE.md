@@ -40,7 +40,7 @@ infinita vuelve a la página 1.
 
 | Tipo | Archivo | Qué expone |
 |---|---|---|
-| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, regla de elegibilidad de reclamo, casos de uso y tipos |
+| Frontend | `public.ts` | `OrderHistoryPage` (+ `OrderHistorySlots`), `TabHistorial` y helpers de ruta (`RUTA_HISTORIAL_INICIAL`, `tabHistorialDeRuta`), `OrderDetailPage` (+ `csatSlot`), `SeguimientoPage`, `ConfirmacionPedido`, `ListaPedidos`, `EstadoPedido`, `pedidosPort`, regla de elegibilidad de reclamo, casos de uso y tipos |
 
 Los bloques `ListaPedidos` y `EstadoPedido` siguen el contrato de `datos` del delta M5
 (`pedidoId`, `fecha`, `total`, `estado`, `estadoEtiqueta`, `canal`; `hitos` y `seguimiento`), y sus
@@ -54,10 +54,20 @@ junto al título (#256).
 
 | Método | Ruta | Caso de uso |
 |---|---|---|
-| GET | `/pedidos` | Historial por pestañas |
-| GET | `/pedidos/[tab]` | Historial filtrado por estado |
+| GET | `/pedidos` | Historial por pestañas (redirige a `/pedidos/proceso`) |
+| GET | `/pedidos/[tab]` | Historial filtrado por estado (`proceso`, `entregados`, `reembolso`, `reclamos`) |
 | GET | `/pedido?pedidoId=` | Detalle del pedido; el CSAT se inyecta como slot |
 | GET | `/seguimiento` | Hitos del despacho |
+
+Las pestañas viven en la URL: al cambiarlas, `OrderHistoryPage` usa
+`router.replace("/pedidos/<tab>", { scroll: false })` para no apilar historial.
+La ruta entrega la pestaña inicial y una pestaña desconocida redirige a
+`/pedidos/proceso`. Al abrir el detalle o el seguimiento desde una pestaña, el
+enlace agrega `?volver=/pedidos/<tab>`; el "Volver" de esas pantallas usa
+`router.back()` solo si el parámetro apunta a una pestaña válida y hay historial,
+y en un enlace directo navega a `/pedidos/<tab>` o `/pedidos/proceso`. Un
+`?volver=` externo o manipulado se descarta. Así se conserva la pestaña
+"Finalizados" (`/pedidos/entregados`) al volver (frontend#252).
 
 ## Endpoints
 
@@ -83,7 +93,7 @@ Mientras backend#361 no esté mergeado, la UI no inventa el desglose ni duplica 
 
 ## Pruebas
 
-- Unitarias: `tests/unit/mod_orders/` (12 archivos)
+- Unitarias: `tests/unit/mod_orders/` (15 archivos)
 
 ## Reglas
 
