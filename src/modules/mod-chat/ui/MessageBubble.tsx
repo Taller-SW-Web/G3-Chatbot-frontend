@@ -75,6 +75,8 @@ type Props = {
   degradado?: boolean;
   motivoDegradado?: string;
   actionsBusy?: boolean;
+  /** The last action failed: submitted selectors may be used again. */
+  actionFailed?: boolean;
   onQuickAction?: (accion: AccionRapidaChat) => void;
 };
 
@@ -108,7 +110,8 @@ export function renderBloque(
   bloque: Bloque,
   clave: number,
   onQuickAction?: (accion: AccionRapidaChat) => void,
-  actionsBusy = false
+  actionsBusy = false,
+  actionFailed = false
 ): ReactNode {
   if (!bloque || typeof bloque !== "object") return null;
   if (esBloqueTexto(bloque)) {
@@ -195,6 +198,10 @@ export function renderBloque(
         <div key={clave} className="mt-2">
           <SelectorVarianteChat
             productId={pedido.productId}
+            name={pedido.name}
+            image={pedido.image}
+            busy={actionsBusy}
+            failed={actionFailed}
             faltantes={pedido.faltantes}
             seleccionInicial={pedido.seleccion}
             onAccion={onQuickAction}
@@ -372,6 +379,7 @@ export function MessageBubble({
   motivoDegradado,
   onQuickAction,
   actionsBusy = false,
+  actionFailed = false,
 }: Props) {
   if (rol === "user") {
     return (
@@ -407,7 +415,7 @@ export function MessageBubble({
         {degradado && <AvisoDegradado motivo={motivoDegradado} />}
         {texto && <TextoMarkdown texto={sanitize(texto)} />}
         {adjuntos.length > 0 && <MessageAttachments adjuntos={adjuntos} />}
-        {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy))}
+        {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy, actionFailed))}
       </div>
       {streaming && (
         <span data-testid="typing-indicator" role="status" className="inline-flex items-center gap-1 ml-1.5 align-middle">

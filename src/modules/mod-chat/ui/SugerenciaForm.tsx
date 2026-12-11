@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { PhotoIcon, CheckIcon } from "@/shared/ui/icons";
+import { useDialogoModal } from "@/shared/ui/useDialogoModal";
 import {
   mensajeSugerencia,
   SUGERENCIA_DESCRIPCION_MAX,
@@ -60,6 +62,17 @@ export function SugerenciaForm({
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const enviarRef = useRef<HTMLButtonElement>(null);
+  // `useDialogoModal` devuelve el foco a quien lo tenía al montarse, pero al
+  // enviar el botón queda deshabilitado y el navegador mueve el foco a <body>.
+  // Al cerrar la confirmación se recupera para devolverlo al disparador (#257).
+  const volverFocoAlEnviar = useRef(false);
+
+  useEffect(() => {
+    if (gracias !== null || !volverFocoAlEnviar.current) return;
+    volverFocoAlEnviar.current = false;
+    enviarRef.current?.focus();
+  }, [gracias]);
 
   const valido =
     titulo.trim().length >= SUGERENCIA_TITULO_MIN &&
@@ -125,6 +138,12 @@ export function SugerenciaForm({
     }
   }
 
+  /** Cierra la confirmación y devuelve el foco al botón que la disparó. */
+  function cerrarConfirmacion() {
+    volverFocoAlEnviar.current = true;
+    setGracias(null);
+  }
+
   return (
     <div className="relative flex flex-col gap-3">
       <div className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-2">
@@ -177,7 +196,7 @@ export function SugerenciaForm({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancelar} className="wf-btn py-3 text-[12px] font-bold bg-white border border-border-default">CANCELAR</button>
-        <button type="button" onClick={() => void enviar()} disabled={!valido || enviando} title={valido ? "Enviar" : "Completa título y descripción"}
+        <button ref={enviarRef} type="button" onClick={() => void enviar()} disabled={!valido || enviando} title={valido ? "Enviar" : "Completa título y descripción"}
           className="wf-btn py-3 text-[12px] font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover disabled:opacity-45 disabled:cursor-not-allowed">
           {enviando ? "ENVIANDO…" : "ENVIAR"}
         </button>
@@ -185,18 +204,51 @@ export function SugerenciaForm({
       <p className="text-[12px] text-text-secondary">Al enviar aceptas que te contactemos a tu correo para dar seguimiento.</p>
 
       {gracias && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-surface-ink/60 fade-in p-5">
-          <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" onClick={() => setGracias(null)} />
-          <div className="relative pop-in w-full max-w-[320px] bg-white rounded-lg shadow-xl max-h-[85%] overflow-y-auto no-scrollbar p-6 flex flex-col items-center gap-3 text-center" role="dialog" aria-modal="true">
-            <div className="wf-check w-16 h-16 rounded-full flex items-center justify-center bg-success-background text-success-default"><CheckIcon size={24} /></div>
-            <h3 className="font-heading text-[20px]">{tipo === "BUG" ? "¡GRACIAS POR REPORTAR EL BUG!" : "¡GRACIAS POR TU SUGERENCIA!"}</h3>
-            <p className="text-[13px] text-text-secondary">
-              Código {gracias} · Lo revisaremos y te avisaremos por correo{evidencia ? " (con tu captura adjunta)" : ""}.
-            </p>
-            <button onClick={() => { setGracias(null); onEnviado(gracias); }} className="wf-btn w-full py-3 text-[12px] font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover">ENTENDIDO</button>
-          </div>
-        </div>
+        <ConfirmacionSugerencia
+          esBug={tipo === "BUG"}
+          codigo={gracias}
+          conCaptura={Boolean(evidencia)}
+          onCerrar={cerrarConfirmacion}
+          onEntendido={() => { cerrarConfirmacion(); onEnviado(gracias); }}
+        />
       )}
     </div>
+  );
+}
+
+/**
+ * Confirmación del envío (SPEC-24 Req. 4). Se monta en `document.body` con
+ * `fixed inset-0` para que el fondo cubra todo el viewport y no solo el bloque
+ * del formulario (frontend#257); `useDialogoModal` retiene el foco, cierra con
+ * Escape y lo devuelve al disparador.
+ */
+function ConfirmacionSugerencia({
+  esBug,
+  codigo,
+  conCaptura,
+  onCerrar,
+  onEntendido,
+}: {
+  esBug: boolean;
+  codigo: string;
+  conCaptura: boolean;
+  onCerrar: () => void;
+  onEntendido: () => void;
+}) {
+  const dialogoRef = useDialogoModal<HTMLDivElement>(onCerrar);
+
+  return createPortal(
+    <div data-capa-modal data-testid="sugerencia-confirmacion-capa" className="fixed inset-0 z-50 flex items-center justify-center bg-surface-ink/60 fade-in p-5">
+      <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" onClick={onCerrar} />
+      <div ref={dialogoRef} tabIndex={-1} className="relative pop-in w-full max-w-[320px] bg-white rounded-lg shadow-xl max-h-[85%] overflow-y-auto no-scrollbar p-6 flex flex-col items-center gap-3 text-center outline-none" role="dialog" aria-modal="true" aria-labelledby="sugerencia-confirmacion-titulo">
+        <div className="wf-check w-16 h-16 rounded-full flex items-center justify-center bg-success-background text-success-default"><CheckIcon size={24} /></div>
+        <h3 id="sugerencia-confirmacion-titulo" className="font-heading text-[20px]">{esBug ? "¡GRACIAS POR REPORTAR EL BUG!" : "¡GRACIAS POR TU SUGERENCIA!"}</h3>
+        <p className="text-[13px] text-text-secondary">
+          Código {codigo} · Lo revisaremos y te avisaremos por correo{conCaptura ? " (con tu captura adjunta)" : ""}.
+        </p>
+        <button type="button" onClick={onEntendido} className="wf-btn w-full py-3 text-[12px] font-bold tracking-wide bg-action-primary text-surface-ink hover:bg-action-primary-hover">ENTENDIDO</button>
+      </div>
+    </div>,
+    document.body,
   );
 }

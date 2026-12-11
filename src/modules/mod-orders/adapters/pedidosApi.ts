@@ -2,13 +2,34 @@
 
 import { http } from "@/shared/api/http";
 import { apiConfig } from "@/shared/config/apiConfig";
+import { montoDePago } from "@/modules/mod-orders/domain/utils/pagoUtils";
 import type {
   PaginaPedidos,
   PedidoDetalle,
+  PedidoPago,
   PedidosPort,
   ReenvioConfirmacion,
   SeguimientoPedido,
 } from "@/modules/mod-orders/ports/pedidosPort";
+
+const CAMPOS_PAGO = ["subtotal", "descuentoCupon", "costoEnvio", "total"] as const;
+
+/**
+ * Conserva el desglose de pago de G5. El contrato es aditivo: en pedidos
+ * antiguos o de reemplazo `pago` puede faltar y los montos pueden ser null.
+ * G5 serializa `Decimal` como string; `montoDePago` lo normaliza y descarta
+ * los valores inválidos sin inventar ceros.
+ */
+export function normalizarPago(value: unknown): PedidoPago | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const raw = value as Record<string, unknown>;
+  const pago: PedidoPago = {};
+  for (const campo of CAMPOS_PAGO) {
+    const montoCampo = montoDePago(raw[campo]);
+    if (montoCampo !== undefined) pago[campo] = montoCampo;
+  }
+  return Object.keys(pago).length > 0 ? pago : undefined;
+}
 
 /** Adapter REST de pedidos, seguimiento y reenvío de confirmación (SPEC-15..18). */
 export const pedidosApi: PedidosPort = {
@@ -27,7 +48,10 @@ export const pedidosApi: PedidosPort = {
     const { data } = await http.get(`/pedidos/${encodeURIComponent(pedidoId)}`, {
       timeout: apiConfig.timeouts.pedidos,
     });
-    return data as PedidoDetalle;
+    const { pago: pagoRaw, ...detalle } = data as PedidoDetalle;
+    const pago = normalizarPago(pagoRaw);
+    // Si el backend no manda un desglose válido, no se conserva el objeto crudo.
+    return pago ? { ...detalle, pago } : detalle;
   },
   async obtenerSeguimientoPedido(pedidoId: string): Promise<SeguimientoPedido> {
     const { data } = await http.get(`/pedidos/${encodeURIComponent(pedidoId)}/seguimiento`, {

@@ -83,8 +83,13 @@ export function ModalShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // WCAG 2.4.3: guarda el foco previo y lo devuelve al cerrar el modal.
   useEffect(() => {
+    const focoPrevio = document.activeElement;
     ref.current?.focus();
+    return () => {
+      if (focoPrevio instanceof HTMLElement && focoPrevio.isConnected) focoPrevio.focus();
+    };
   }, []);
 
   return (
@@ -117,14 +122,48 @@ export function ModalShell({
   );
 }
 
-/** Cuerpo de texto del detalle (SPEC-09). */
-export function DetalleProducto({ p, showAvailability = true }: { p: CatalogDetail; showAvailability?: boolean }) {
+/** Cuerpo del detalle (SPEC-09): galería, descripción completa, características y variantes. */
+export function DetalleProducto({
+  p,
+  showAvailability = true,
+  showVariantSummary = true,
+  showGallery = true,
+}: {
+  p: CatalogDetail;
+  showAvailability?: boolean;
+  /** El modal ya tiene el selector interactivo; el bloque del chat resume las opciones. */
+  showVariantSummary?: boolean;
+  /** El modal pinta su propia imagen grande. */
+  showGallery?: boolean;
+}) {
+  const descripcion = p.description ?? p.shortDescription;
+  const imagenes = p.images?.length ? p.images : p.image ? [p.image] : [];
+  const caracteristicas = p.characteristics ?? [];
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-2">
+      {showGallery && imagenes.length > 0 && (
+        <div
+          data-testid="detalle-galeria"
+          role="group"
+          aria-label="Imágenes del producto"
+          className="flex gap-2 overflow-x-auto no-scrollbar"
+        >
+          {imagenes.map((src, i) => (
+            <ProductImage
+              key={`${src}-${i}`}
+              src={src}
+              alt={`${p.name}${imagenes.length > 1 ? ` (${i + 1})` : ""}`}
+              className="h-40 w-40 shrink-0"
+            />
+          ))}
+        </div>
+      )}
       <p className="font-heading text-[20px] uppercase">{sanitize(p.name)}</p>
       {p.brand && <p className="text-[13px] text-text-secondary">{sanitize(p.brand)}</p>}
-      {p.shortDescription && (
-        <p className="text-[13px] text-text-secondary">{sanitize(p.shortDescription)}</p>
+      {descripcion && (
+        <p data-testid="detalle-descripcion" className="text-[13px] text-text-secondary">
+          {sanitize(descripcion)}
+        </p>
       )}
       <div className="text-[14px] text-text-secondary"><PriceTag {...p} /></div>
       {showAvailability && <AvailabilityBadge state={p.availability} className="w-fit" />}
@@ -132,6 +171,26 @@ export function DetalleProducto({ p, showAvailability = true }: { p: CatalogDeta
         <p role="status" className="text-[13px] text-text-secondary">
           No pudimos consultar la disponibilidad ahora.
         </p>
+      )}
+      {caracteristicas.length > 0 && (
+        <dl data-testid="detalle-caracteristicas" className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[13px]">
+          {caracteristicas.map((row, i) => (
+            <div key={`${row.nombre}-${i}`} className="contents">
+              <dt className="font-bold">{sanitize(row.nombre)}</dt>
+              <dd className="text-text-secondary">{sanitize(row.valor)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {showVariantSummary && p.hasVariants && (p.tallas.length > 0 || p.colores.length > 0) && (
+        <div data-testid="detalle-variantes-resumen" className="flex flex-col gap-0.5 text-[13px]">
+          {p.tallas.length > 0 && (
+            <p><span className="font-bold">Tallas: </span>{p.tallas.join(" · ")}</p>
+          )}
+          {p.colores.length > 0 && (
+            <p><span className="font-bold">Colores: </span>{p.colores.join(" · ")}</p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -187,12 +246,12 @@ export function ProductDetailModal({
   return (
     <ModalShell title="Detalle de producto" onClose={onClose}>
       <ProductImage
-        src={p.image}
+        src={p.images[0] ?? p.image}
         alt={sanitize(p.name)}
         className="h-56 w-full"
         emojiClassName="text-[64px]"
       />
-      <DetalleProducto p={p} showAvailability={false} />
+      <DetalleProducto p={p} showAvailability={false} showVariantSummary={false} showGallery={false} />
       <AvailabilityBadge
         state={disponibilidadMostrada}
         className="w-fit"

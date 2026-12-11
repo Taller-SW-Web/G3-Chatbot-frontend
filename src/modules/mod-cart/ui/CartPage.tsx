@@ -24,6 +24,7 @@ import { CartDiscounts } from "@/modules/mod-cart/ui/CartDiscounts";
 import { PriceTag } from "@/modules/mod-catalog/public";
 import { parseAmount } from "@/modules/mod-catalog/public";
 import { parseCartDiscounts } from "@/modules/mod-cart/domain/utils/cartDiscounts";
+import { desglosePrecioLinea } from "@/modules/mod-cart/domain/utils/precioLinea";
 import { sanitize } from "@/shared/security/sanitize";
 
 function CarritoVacio() {
@@ -70,6 +71,7 @@ export function CartPage({
   const [codigoCupon, setCodigoCupon] = useState("");
   const [avisoCupon, setAvisoCupon] = useState<string | null>(null);
   const [reemplazo, setReemplazo] = useState<{ codigo: string; actual: string } | null>(null);
+  const [avisoTope, setAvisoTope] = useState(false);
 
   const carrito: CarritoBackend | undefined = carritoQuery.data;
 
@@ -95,6 +97,7 @@ export function CartPage({
       actualizarCantidadCarritoUseCase(container.carrito, { ...input, conversacionId: conv }),
     onSuccess: (data) => {
       setDeshacer(null);
+      setAvisoTope(false);
       // La respuesta del PATCH ya trae el carrito recalculado: se usa de inmediato.
       queryClient.setQueryData(queryKey, data);
       invalidar();
@@ -109,6 +112,7 @@ export function CartPage({
       })),
     onSuccess: ({ borrada }) => {
       setDeshacer({ sku: borrada.sku, cantidad: borrada.cantidad, nombre: borrada.nombre });
+      setAvisoTope(false);
       invalidar();
     },
   });
@@ -308,68 +312,100 @@ export function CartPage({
             </button>
           </div>
         )}
-        {lineas.map((it) => (
-          <div
-            key={it.item_id}
-            data-testid="linea-carrito"
-            className="rounded-md bg-white border border-border-default p-3 flex gap-3 wf-card"
-          >
-            <ProductImage src={it.imagen} alt={it.nombre} className="w-20 h-20 shrink-0" />
-            <div className="flex-1 min-w-0">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-heading text-[15px] uppercase leading-tight truncate text-text-primary">
-                    {sanitize(it.nombre)}
-                  </p>
-                  {it.variante && <p className="text-[12px] text-text-secondary">{sanitize(it.variante)}</p>}
-                  <div className="text-[13px] text-text-secondary mt-1"><PriceTag price={parseAmount(it.precio)} /></div>
-                  {!it.disponible && (
-                    <p data-testid="linea-no-disponible" className="text-[12px] font-bold text-error-default">
-                      {it.nota?.toLowerCase().includes("agotad") ? "Agotado" : "Ya no disponible"}
+        {lineas.map((it) => {
+          // Mismo criterio que el bloque CARRITO del chat; sin campos nuevos cae a `precio`.
+          const { precioFinal, precioRegular, ahorroPct, esOferta } = desglosePrecioLinea(it);
+          const enTope = it.cantidad >= 10;
+          // El "+" sigue siendo focusable en el tope (`aria-disabled`) para poder
+          // explicar el límite al intentar pulsarlo; `disabled` nativo solo cuando
+          // la mutación está en curso o el producto no está disponible.
+          const bloqueado = pendientes || !it.disponible || enTope;
+          return (
+            <div
+              key={it.item_id}
+              data-testid="linea-carrito"
+              className="rounded-md bg-white border border-border-default p-3 flex gap-3 wf-card"
+            >
+              <ProductImage src={it.imagen} alt={it.nombre} className="w-20 h-20 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-heading text-[15px] uppercase leading-tight truncate text-text-primary">
+                      {sanitize(it.nombre)}
                     </p>
-                  )}
-                  {it.nota && <p className="text-[12px] text-text-secondary">{sanitize(it.nota)}</p>}
+                    {it.variante && <p className="text-[12px] text-text-secondary">{sanitize(it.variante)}</p>}
+                    <div className="text-[13px] text-text-secondary mt-1">
+                      <PriceTag
+                        price={precioFinal}
+                        regularPrice={esOferta ? precioRegular : undefined}
+                        offerPrice={esOferta ? precioFinal : undefined}
+                        savingsPct={esOferta ? ahorroPct ?? undefined : undefined}
+                        offerValidUntil={esOferta ? it.oferta_hasta ?? undefined : undefined}
+                      />
+                    </div>
+                    {!it.disponible && (
+                      <p data-testid="linea-no-disponible" className="text-[12px] font-bold text-error-default">
+                        {it.nota?.toLowerCase().includes("agotad") ? "Agotado" : "Ya no disponible"}
+                      </p>
+                    )}
+                    {it.nota && <p className="text-[12px] text-text-secondary">{sanitize(it.nota)}</p>}
+                  </div>
+                  <button
+                    aria-label={`Quitar ${it.nombre}`}
+                    data-testid={`btn-quitar-${it.item_id}`}
+                    disabled={pendientes}
+                    onClick={() => quitar.mutate({ itemId: it.item_id, sku: it.sku, cantidad: it.cantidad, nombre: it.nombre })}
+                    className="w-8 h-8 shrink-0 wf-btn flex items-center justify-center bg-white border border-border-default text-text-secondary disabled:opacity-60"
+                  >
+                    <TrashIcon size={16} />
+                  </button>
                 </div>
-                <button
-                  aria-label={`Quitar ${it.nombre}`}
-                  data-testid={`btn-quitar-${it.item_id}`}
-                  disabled={pendientes}
-                  onClick={() => quitar.mutate({ itemId: it.item_id, sku: it.sku, cantidad: it.cantidad, nombre: it.nombre })}
-                  className="w-8 h-8 shrink-0 wf-btn flex items-center justify-center bg-white border border-border-default text-text-secondary disabled:opacity-60"
-                >
-                  <TrashIcon size={16} />
-                </button>
-              </div>
-              <div className="flex items-center gap-3 mt-2">
-                <button
-                  aria-label={`Disminuir cantidad de ${it.nombre}`}
-                  disabled={pendientes}
-                  onClick={() => {
-                    if (it.cantidad <= 1) {
-                      quitar.mutate({ itemId: it.item_id, sku: it.sku, cantidad: it.cantidad, nombre: it.nombre });
-                    } else {
-                      cambiarCantidad.mutate({ itemId: it.item_id, cantidad: it.cantidad - 1 });
-                    }
-                  }}
-                  className="w-7 h-7 wf-btn flex items-center justify-center bg-surface-cloud border border-border-default disabled:opacity-60"
-                >
-                  <MinusIcon size={16} />
-                </button>
-                <span className="text-sm font-bold w-4 text-center tabular-nums" data-testid={`cantidad-${it.item_id}`}>
-                  {it.cantidad}
-                </span>
-                <button
-                  aria-label={`Aumentar cantidad de ${it.nombre}`}
-                  disabled={pendientes || !it.disponible || it.cantidad >= 10}
-                  onClick={() => cambiarCantidad.mutate({ itemId: it.item_id, cantidad: Math.min(10, it.cantidad + 1) })}
-                  className="w-7 h-7 wf-btn flex items-center justify-center bg-surface-cloud border border-border-default disabled:opacity-60"
-                >
-                  <PlusIcon size={16} />
-                </button>
+                <div className="flex items-center gap-3 mt-2">
+                  <button
+                    aria-label={`Disminuir cantidad de ${it.nombre}`}
+                    disabled={pendientes}
+                    onClick={() => {
+                      setAvisoTope(false);
+                      if (it.cantidad <= 1) {
+                        quitar.mutate({ itemId: it.item_id, sku: it.sku, cantidad: it.cantidad, nombre: it.nombre });
+                      } else {
+                        cambiarCantidad.mutate({ itemId: it.item_id, cantidad: it.cantidad - 1 });
+                      }
+                    }}
+                    className="w-7 h-7 wf-btn flex items-center justify-center bg-surface-cloud border border-border-default disabled:opacity-60"
+                  >
+                    <MinusIcon size={16} />
+                  </button>
+                  <span className="text-sm font-bold w-4 text-center tabular-nums" data-testid={`cantidad-${it.item_id}`}>
+                    {it.cantidad}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Aumentar cantidad de ${it.nombre}`}
+                    aria-disabled={bloqueado ? "true" : undefined}
+                    aria-describedby={enTope ? "ayuda-maximo-unidades" : undefined}
+                    disabled={pendientes || !it.disponible}
+                    onClick={() => {
+                      if (enTope) {
+                        setAvisoTope(true);
+                        return;
+                      }
+                      setAvisoTope(false);
+                      cambiarCantidad.mutate({ itemId: it.item_id, cantidad: Math.min(10, it.cantidad + 1) });
+                    }}
+                    className={`w-7 h-7 wf-btn flex items-center justify-center border ${
+                      bloqueado
+                        ? "bg-surface-cloud-subtle border-text-disabled text-text-secondary cursor-not-allowed"
+                        : "bg-surface-cloud border-border-default text-text-primary"
+                    }`}
+                  >
+                    <PlusIcon size={16} />
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
         {lineas.length === 0 && (
           <p className="text-sm text-text-secondary text-center py-8">
             Tu carrito está vacío. Prueba con Ver ofertas o Buscar productos.
@@ -489,7 +525,7 @@ export function CartPage({
         )}
         {deshacer && (
           <div className="toast-in rounded-md bg-surface-ink text-text-inverse px-3 py-2.5 flex items-center justify-between text-[13px] shadow-lg" role="status">
-            <span>Línea eliminada.</span>
+            <span>Producto eliminado.</span>
             <button
               onClick={() => reagregar.mutate({ sku: deshacer.sku, cantidad: Math.min(10, deshacer.cantidad) })}
               className="font-bold underline"
@@ -509,7 +545,15 @@ export function CartPage({
             No pudimos calcular promociones en este momento. El checkout queda bloqueado hasta calcular promociones.
           </p>
         )}
-        <p className="text-[12px] text-text-secondary">El máximo por producto es 10 unidades.</p>
+        <p
+          id="ayuda-maximo-unidades"
+          role="status"
+          aria-live="polite"
+          data-testid="aviso-tope"
+          className="text-[13px] font-medium text-text-secondary"
+        >
+          {avisoTope ? "Máximo 10 unidades por producto." : "El máximo por producto es 10 unidades."}
+        </p>
       </div>
       <div className="border-t border-border-default p-4 flex flex-col gap-2 bg-white sticky bottom-0">
         <div className="flex justify-between items-center text-sm">
@@ -537,7 +581,7 @@ export function CartPage({
         )}
         {puedePagar && lineas.some((l) => !l.disponible) && (
           <p role="status" className="text-[12px] text-text-secondary text-center">
-            Las líneas no disponibles quedan excluidas del pago.
+            Los productos no disponibles quedan excluidos del pago.
           </p>
         )}
       </div>

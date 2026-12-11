@@ -3,11 +3,16 @@
 import type { ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CheckIcon, TruckIcon, XIcon } from "@/shared/ui/icons";
+import { CheckIcon, FileAlertIcon, TruckIcon, XIcon } from "@/shared/ui/icons";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { container } from "@/shared/di/container";
 import { httpStatus, problemCode } from "@/shared/api/httpError";
 import { resolverInfoAnulacion, sanitizarMotivoHito } from "@/modules/mod-orders/domain/utils/anulacionUtils";
+import {
+  motivoReclamoNoDisponible,
+  pedidoAdmiteReclamo,
+} from "@/modules/mod-orders/domain/utils/elegibilidadReclamo";
+import { resolverResumenPago } from "@/modules/mod-orders/domain/utils/pagoUtils";
 
 const DATE_TIME = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
@@ -134,6 +139,8 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
 
   const data = pedido.data;
   const infoAnulacion = resolverInfoAnulacion(data);
+  const admiteReclamo = pedidoAdmiteReclamo(data.estado);
+  const motivoSinReclamo = motivoReclamoNoDisponible(data.estado);
   const envio = data.envio;
   const tieneEnvio = Boolean(
     envio &&
@@ -143,6 +150,7 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
         typeof envio.costo === "number" ||
         typeof envio.plazoEstimadoDias === "number")
   );
+  const resumenPago = resolverResumenPago(data.pago);
 
   return (
     <div className="p-4 flex flex-col gap-3">
@@ -212,6 +220,44 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
           ))
         )}
       </section>
+
+      {resumenPago ? (
+        <section
+          role="region"
+          aria-label="Resumen de pago"
+          className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-1.5"
+        >
+          <h3 className="font-heading text-[14px] tracking-[0.06em] uppercase text-text-primary">
+            Resumen de pago
+          </h3>
+          {resumenPago.subtotal !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Subtotal</span>
+              <span className="text-right">{formatMoney(resumenPago.subtotal, data.moneda)}</span>
+            </div>
+          ) : null}
+          {resumenPago.descuento !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Descuento</span>
+              <span className="text-right text-success-strong">
+                - {formatMoney(resumenPago.descuento, data.moneda)}
+              </span>
+            </div>
+          ) : null}
+          {resumenPago.costoEnvio !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Envío</span>
+              <span className="text-right">{formatMoney(resumenPago.costoEnvio, data.moneda)}</span>
+            </div>
+          ) : null}
+          {resumenPago.total !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px] border-t border-border-default pt-1.5 mt-0.5">
+              <span className="font-bold text-text-primary">Total</span>
+              <span className="text-right font-bold">{formatMoney(resumenPago.total, data.moneda)}</span>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {tieneEnvio && envio ? (
         <section className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-1.5">
@@ -305,6 +351,24 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
       </section>
 
       {data.estado === "ENTREGADO" && !data.csatEnviado ? csatSlot ?? null : null}
+
+      {/* frontend#254: acceso visible al Libro de Reclamaciones desde el pedido
+          (RN-RCL-01). Un pedido sin pagar (CREADO) aún no tiene compra que reclamar;
+          Ventas valida el resto de casos al registrar (SPEC-19 Req. 4). */}
+      <div className="flex flex-col gap-1">
+        <button
+          type="button"
+          disabled={!admiteReclamo}
+          onClick={() => router.push(`/reclamo?pedidoId=${encodeURIComponent(data.pedidoId)}`)}
+          className="wf-btn py-2.5 px-3 text-[12px] font-bold bg-white border border-border-default text-text-primary hover:bg-surface-cloud inline-flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          <FileAlertIcon size={16} className="shrink-0" />
+          CREAR RECLAMO
+        </button>
+        {motivoSinReclamo ? (
+          <p className="text-[12px] text-text-secondary">{motivoSinReclamo}</p>
+        ) : null}
+      </div>
 
       <button
         onClick={() => router.push("/pedidos")}
