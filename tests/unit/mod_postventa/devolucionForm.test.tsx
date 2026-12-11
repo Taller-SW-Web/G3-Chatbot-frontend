@@ -39,10 +39,10 @@ function abrir(lineas = LINEAS) {
 }
 
 describe("DevolucionForm", () => {
-  it("lista las líneas del pedido y arranca en cambio", () => {
+  it("lista los productos del pedido y arranca en cambio", () => {
     abrir();
 
-    const linea = screen.getByLabelText("Línea a devolver") as HTMLSelectElement;
+    const linea = screen.getByLabelText("Producto a devolver") as HTMLSelectElement;
     expect(linea.value).toBe("P-1");
     expect(screen.getByLabelText("Talla o color deseado")).toBeDefined();
     expect(screen.getByRole("button", { name: "CAMBIO" }).getAttribute("aria-pressed")).toBe("true");
@@ -56,7 +56,7 @@ describe("DevolucionForm", () => {
     expect(screen.queryByLabelText("Talla o color deseado")).toBeNull();
   });
 
-  it("prellena tipo, línea, motivo y descripción desde el chat", () => {
+  it("prellena tipo, producto, motivo y descripción desde el chat", () => {
     const descripcion = "Compré la talla equivocada y ya no la necesito";
     render(
       <DevolucionForm
@@ -70,7 +70,7 @@ describe("DevolucionForm", () => {
       />
     );
 
-    expect((screen.getByLabelText("Línea a devolver") as HTMLSelectElement).value).toBe("P-2");
+    expect((screen.getByLabelText("Producto a devolver") as HTMLSelectElement).value).toBe("P-2");
     expect((screen.getByLabelText("Motivo") as HTMLSelectElement).value).toBe("YA_NO_LO_QUIERO");
     expect((screen.getByLabelText("Descripción") as HTMLTextAreaElement).value).toBe(descripcion);
     expect(screen.getByRole("button", { name: "DEVOLUCIÓN" }).getAttribute("aria-pressed")).toBe("true");
@@ -84,7 +84,7 @@ describe("DevolucionForm", () => {
     expect(screen.queryByLabelText("Talla o color deseado")).toBeNull();
   });
 
-  it("envía la solicitud con línea, motivo y descripción", async () => {
+  it("envía la solicitud con producto, motivo y descripción", async () => {
     abrir();
 
     fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "TALLA_INCORRECTA" } });
@@ -154,17 +154,26 @@ describe("DevolucionForm", () => {
     expect(onOk).not.toHaveBeenCalled();
   });
 
-  it("sin líneas mantiene la línea vacía y no deja enviar", async () => {
+  it("sin productos mantiene la selección vacía y no deja enviar", async () => {
     abrir([]);
     fireEvent.click(screen.getByRole("button", { name: /ENVIAR SOLICITUD/ }));
 
-    // El schema exige línea: la validación frena el envío sin pintar mensaje.
+    // El schema exige producto: la validación frena el envío sin pintar mensaje.
     await Promise.resolve();
     expect(onOk).not.toHaveBeenCalled();
-    expect((screen.getByLabelText("Línea a devolver") as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText("Producto a devolver") as HTMLSelectElement).value).toBe("");
   });
 
-  it("permite seleccionar 2 líneas con cantidades distintas", async () => {
+  it("usa 'producto' en la copia visible y no 'línea'", () => {
+    const { container } = abrir();
+
+    expect(screen.getByLabelText("Producto a devolver")).toBeDefined();
+    expect(screen.getByText("Seleccionar productos del pedido")).toBeDefined();
+    expect(screen.queryByLabelText(/l[ií]nea/i)).toBeNull();
+    expect(container.textContent).not.toMatch(/l[ií]nea/i);
+  });
+
+  it("permite seleccionar 2 productos con cantidades distintas", async () => {
     abrir([
       { productoId: "P-1", label: "Zapatilla Volta · 42", cantidadMaxima: 5 },
       { productoId: "P-2", label: "Zapatilla Volta · 43", cantidadMaxima: 5 },

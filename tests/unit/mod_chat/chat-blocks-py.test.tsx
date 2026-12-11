@@ -124,7 +124,8 @@ describe("renderer de bloques de pedidos y postventa (delta M5)", () => {
 
     expect(screen.getByTestId("bloque-estado-pedido")).toBeTruthy();
     expect(screen.getByText("Pedido PED-2026-00891")).toBeTruthy();
-    expect(screen.getByText("Entrega: Av. Arequipa 123 · Lima")).toBeTruthy();
+    expect(screen.getByText("Entrega:")).toBeTruthy();
+    expect(screen.getByText(/Av\. Arequipa 123 · Lima/)).toBeTruthy();
     expect(screen.getByText("1 × Nike Revolution 7")).toBeTruthy();
     expect(screen.getByText("Pedido creado")).toBeTruthy();
     expect(screen.getByText("Pedido despachado")).toBeTruthy();
@@ -375,7 +376,7 @@ describe("formularios de postventa en el chat", () => {
     ], onAction);
 
     expect(screen.getByTestId("bloque-formulario-devolucion")).toBeTruthy();
-    expect((screen.getByLabelText("Línea a devolver") as HTMLSelectElement).value).toBe("P-100");
+    expect((screen.getByLabelText("Producto a devolver") as HTMLSelectElement).value).toBe("P-100");
     expect((screen.getByLabelText("Motivo") as HTMLSelectElement).value).toBe("TALLA_INCORRECTA");
     expect((screen.getByLabelText("Descripción") as HTMLTextAreaElement).value).toBe(descripcion);
     fireEvent.click(screen.getByRole("button", { name: "ENVIAR SOLICITUD" }));

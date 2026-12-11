@@ -9,8 +9,8 @@ import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { container } from "@/shared/di/container";
 import { FiltroFechasPedidos } from "@/modules/mod-orders/ui/FiltroFechasPedidos";
 import type { FiltroFechasPedidos as RangoFechas } from "@/modules/mod-orders/ports/pedidosPort";
-
-type Tab = "proceso" | "entregados" | "reembolso" | "reclamos";
+import { TABS_HISTORIAL, rutaHistorial } from "@/modules/mod-orders/ui/orderHistoryTabs";
+import type { TabHistorial } from "@/modules/mod-orders/ui/orderHistoryTabs";
 
 /**
  * Contenido de las pestañas de postventa. Lo inyecta el composition root
@@ -22,8 +22,7 @@ export type OrderHistorySlots = {
   reclamos?: ReactNode;
 };
 
-const TABS: Tab[] = ["proceso", "entregados", "reembolso", "reclamos"];
-const TAB_LABEL: Record<Tab, string> = {
+const TAB_LABEL: Record<TabHistorial, string> = {
   proceso: "En proceso",
   entregados: "Finalizados",
   reembolso: "Reembolso/Cambio",
@@ -44,7 +43,7 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : DATE.format(date);
 }
 
-/** `/pedidos` pestañas En proceso/Finalizados/Reembolsos/Reclamos. SPEC-17,18,21,22 */
+/** `/pedidos/<tab>` pestañas En proceso/Finalizados/Reembolsos/Reclamos. SPEC-17,18,21,22 */
 export function OrderHistoryPage({
   initialTab = "proceso",
   slots,
@@ -52,7 +51,7 @@ export function OrderHistoryPage({
   onConsultarAsistente,
   chatOcupado = false,
 }: {
-  initialTab?: Tab;
+  initialTab?: TabHistorial;
   slots?: OrderHistorySlots;
   /** Abre una conversación nueva sobre el pedido (SPEC-05 Req. 13, RN-CNV-31). */
   onPreguntarEnChat?: (mensaje: string) => void;
@@ -60,7 +59,8 @@ export function OrderHistoryPage({
   onConsultarAsistente?: (accion: string) => void;
   chatOcupado?: boolean;
 }) {
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<TabHistorial>(initialTab);
+  const [tabRuta, setTabRuta] = useState<TabHistorial>(initialTab);
   // `desde`/`hasta` son el borrador del formulario; `filtro` es lo aplicado a la
   // consulta, para que un rango inválido no dispare ninguna petición.
   const [desde, setDesde] = useState("");
@@ -68,6 +68,14 @@ export function OrderHistoryPage({
   const [filtro, setFiltro] = useState<RangoFechas>({});
   const [errorRango, setErrorRango] = useState<string | null>(null);
   const router = useRouter();
+
+  // La ruta es la fuente de verdad (back/forward entre pestañas). El estado
+  // local mantiene el cambio inmediato al hacer clic; cuando la ruta entrega
+  // otra pestaña, se sincroniza sin desmontar la lista ni refetchear.
+  if (tabRuta !== initialTab) {
+    setTabRuta(initialTab);
+    setTab(initialTab);
+  }
 
   const esTabPedidos = tab === "proceso" || tab === "entregados";
   const hayFiltro = Boolean(filtro.desde || filtro.hasta);
@@ -103,11 +111,24 @@ export function OrderHistoryPage({
    * "En proceso" y "Finalizados" (mismo listado, distinto agrupamiento) y se
    * limpia al entrar a "Reembolso/Cambio" o "Reclamos" para no arrastrar un
    * rango oculto que esas pestañas no muestran ni envían (SPEC-17 Req. 1).
+   * La pestaña vive en la URL: `replace` evita apilar historial por cada clic
+   * y `scroll: false` conserva la posición de la lista.
    */
-  const cambiarTab = (siguiente: Tab) => {
+  function cambiarTab(siguiente: TabHistorial) {
     setTab(siguiente);
+    router.replace(rutaHistorial(siguiente), { scroll: false });
     if (siguiente !== "proceso" && siguiente !== "entregados") limpiarFiltro();
-  };
+  }
+
+  function abrirDetalle(pedidoId: string) {
+    const query = new URLSearchParams({ pedidoId, volver: rutaHistorial(tab) });
+    router.push(`/pedido?${query.toString()}`);
+  }
+
+  function abrirSeguimiento(pedidoId: string) {
+    const query = new URLSearchParams({ pedidoId, volver: rutaHistorial(tab) });
+    router.push(`/seguimiento?${query.toString()}`);
+  }
 
   const pedidos = useInfiniteQuery({
     // El rango forma parte de la clave: al aplicarlo o limpiarlo la consulta
@@ -148,7 +169,7 @@ export function OrderHistoryPage({
   return (
     <div className="p-4 flex flex-col gap-3">
       <div className="grid grid-cols-4 gap-1 bg-white border border-border-default rounded-md p-1">
-        {TABS.map((t) => (
+        {TABS_HISTORIAL.map((t) => (
           <button key={t} onClick={() => cambiarTab(t)} aria-pressed={tab === t}
             className={`rounded-sm py-2 text-[10px] font-bold tracking-wide transition-colors ${tab === t ? "bg-surface-ink text-text-inverse" : "text-text-secondary"}`}>
             {TAB_LABEL[t]}
@@ -268,12 +289,12 @@ export function OrderHistoryPage({
                   <span>{formatDate(order.fechaCreacion)}</span>
                 </div>
 
-                <button onClick={() => router.push(`/pedido?pedidoId=${encodeURIComponent(order.pedidoId)}`)}
+                <button onClick={() => abrirDetalle(order.pedidoId)}
                   className="wf-btn py-2.5 text-[11px] font-bold bg-white border border-border-default text-text-primary">
                   VER DETALLE
                 </button>
                 <div className="grid grid-cols-2 gap-2 mt-1">
-                  <button onClick={() => router.push(`/seguimiento?pedidoId=${encodeURIComponent(order.pedidoId)}`)}
+                  <button onClick={() => abrirSeguimiento(order.pedidoId)}
                     className="wf-btn py-2.5 text-[11px] font-bold bg-action-primary text-surface-ink inline-flex items-center justify-center gap-1">
                     <TruckIcon size={16} />VER SEGUIMIENTO
                   </button>

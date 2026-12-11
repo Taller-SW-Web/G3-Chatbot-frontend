@@ -77,6 +77,8 @@ type Props = {
   actionsBusy?: boolean;
   /** The last action failed: submitted selectors may be used again. */
   actionFailed?: boolean;
+  /** Se está agregando al carrito desde el carrusel de este mensaje (issue #238). */
+  agregandoCarrito?: boolean;
   onQuickAction?: (accion: AccionRapidaChat) => void;
 };
 
@@ -111,7 +113,8 @@ export function renderBloque(
   clave: number,
   onQuickAction?: (accion: AccionRapidaChat) => void,
   actionsBusy = false,
-  actionFailed = false
+  actionFailed = false,
+  agregandoCarrito = false
 ): ReactNode {
   if (!bloque || typeof bloque !== "object") return null;
   if (esBloqueTexto(bloque)) {
@@ -170,15 +173,37 @@ export function renderBloque(
       const productos = productosDeCarrusel(bloque as BloqueCarrusel);
       if (!productos) return null;
       return (
-        // Inerte mientras otra acción está en curso (`onQuickAction` ausente).
-        <div key={clave} data-testid="bloque-carrusel-productos" className="mt-2" inert={!onQuickAction}>
-          <CarruselProductos
-            {...carouselMetadata(bloque as BloqueCarrusel)}
-            productos={productos}
-            onAdd={(p) => onQuickAction?.(accionAgregarDeTarjeta(p))}
-            onDetalle={(p) => onQuickAction?.(accionVerDetalle(p))}
-            onSiguiente={(payload) => onQuickAction?.({ id: "BUSCAR_PAGINA", etiqueta: "Ver más", payload })}
-          />
+        <div
+          key={clave}
+          data-testid="bloque-carrusel-productos"
+          className="relative mt-2"
+          aria-busy={agregandoCarrito || undefined}
+        >
+          {/* Inerte mientras otra acción está en curso (`onQuickAction` ausente). */}
+          <div inert={!onQuickAction}>
+            <CarruselProductos
+              {...carouselMetadata(bloque as BloqueCarrusel)}
+              productos={productos}
+              onAdd={(p) => onQuickAction?.(accionAgregarDeTarjeta(p))}
+              onDetalle={(p) => onQuickAction?.(accionVerDetalle(p))}
+              onSiguiente={(payload) => onQuickAction?.({ id: "BUSCAR_PAGINA", etiqueta: "Ver más", payload })}
+            />
+          </div>
+          {agregandoCarrito && (
+            // Fuera del subárbol inerte para que el lector sí anuncie el estado.
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="carrusel-agregando"
+              className="absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-md bg-white/85 backdrop-blur-[1px]"
+            >
+              <span
+                aria-hidden="true"
+                className="h-4 w-4 animate-spin rounded-full border-2 border-border-default border-t-action-primary motion-reduce:animate-none"
+              />
+              <span className="text-[13px] font-semibold text-text-primary">Agregando…</span>
+            </div>
+          )}
         </div>
       );
     }
@@ -380,6 +405,7 @@ export function MessageBubble({
   onQuickAction,
   actionsBusy = false,
   actionFailed = false,
+  agregandoCarrito = false,
 }: Props) {
   if (rol === "user") {
     return (
@@ -415,7 +441,7 @@ export function MessageBubble({
         {degradado && <AvisoDegradado motivo={motivoDegradado} />}
         {texto && <TextoMarkdown texto={sanitize(texto)} />}
         {adjuntos.length > 0 && <MessageAttachments adjuntos={adjuntos} />}
-        {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy, actionFailed))}
+        {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy, actionFailed, agregandoCarrito))}
       </div>
       {streaming && (
         <span data-testid="typing-indicator" role="status" className="inline-flex items-center gap-1 ml-1.5 align-middle">
