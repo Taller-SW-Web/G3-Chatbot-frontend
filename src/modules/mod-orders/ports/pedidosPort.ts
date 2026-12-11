@@ -82,9 +82,25 @@ export type PaginaPedidos = {
   pageSize: number;
 };
 
+/**
+ * Filtros del historial (SPEC-17 Req. 1, RN-SGT-15). `desde` y `hasta` son
+ * fechas ISO `YYYY-MM-DD` que filtran por `fechaCreacion` y viajan sin
+ * transformación hasta `GET /api/v1/pedidos/me` de Ventas.
+ */
+export type FiltroFechasPedidos = {
+  desde?: string;
+  hasta?: string;
+};
+
 export interface PedidosPort {
-  /** SPEC-17: pedidos del cliente autenticado. */
-  listarPedidos(input?: { page?: number; pageSize?: number; estado?: string }): Promise<PaginaPedidos>;
+  /** SPEC-17: pedidos del cliente autenticado, con filtro opcional por fecha de creación. */
+  listarPedidos(input?: {
+    page?: number;
+    pageSize?: number;
+    estado?: string;
+    desde?: string;
+    hasta?: string;
+  }): Promise<PaginaPedidos>;
   /** SPEC-17: detalle, estado e historial de un pedido propio. */
   obtenerPedido(pedidoId: string): Promise<PedidoDetalle>;
   /** SPEC-18: hitos del despacho de un pedido propio. */
