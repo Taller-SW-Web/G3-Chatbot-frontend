@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -264,5 +265,57 @@ describe("ChatPage consumo de inicio de conversación", () => {
 
     await waitFor(() => expect(useChatStore.getState().primeraAccion).toBeNull());
     expect(h.execute).not.toHaveBeenCalled();
+  });
+
+  it("no descarta primeraAccion si estado está cargando/enviando y la ejecuta al quedar listo", async () => {
+    h.chatState.estado = "cargando";
+    useChatStore.setState({ primeraAccion: { tipo: "MIS_RECLAMOS" } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <ChatPage conversationId="conv-1" />
+      </QueryClientProvider>
+    );
+
+    expect(h.execute).not.toHaveBeenCalled();
+    expect(useChatStore.getState().primeraAccion).toEqual({ tipo: "MIS_RECLAMOS" });
+
+    h.chatState.estado = "inactivo";
+    rerender(
+      <QueryClientProvider client={client}>
+        <ChatPage conversationId="conv-1" />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() =>
+      expect(h.execute).toHaveBeenCalledWith(expect.anything(), {
+        conversacionId: "conv-1",
+        accion: { tipo: "MIS_RECLAMOS", payload: {} },
+      })
+    );
+    expect(h.execute).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().primeraAccion).toBeNull();
+  });
+
+  it("ejecuta primeraAccion exactamente una vez bajo StrictMode", async () => {
+    useChatStore.setState({ primeraAccion: { tipo: "MIS_RECLAMOS" } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <ChatPage conversationId="conv-1" />
+        </QueryClientProvider>
+      </StrictMode>
+    );
+
+    await waitFor(() =>
+      expect(h.execute).toHaveBeenCalledWith(expect.anything(), {
+        conversacionId: "conv-1",
+        accion: { tipo: "MIS_RECLAMOS", payload: {} },
+      })
+    );
+    expect(h.execute).toHaveBeenCalledTimes(1);
+    expect(useChatStore.getState().primeraAccion).toBeNull();
+    await waitFor(() => expect(h.reload).toHaveBeenCalledTimes(1));
   });
 });

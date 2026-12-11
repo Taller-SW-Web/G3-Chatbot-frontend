@@ -13,7 +13,7 @@ type Tab = "proceso" | "entregados" | "reembolso" | "reclamos";
  * `mod-orders` ni `mod-postventa` con `mod-chat` (ADR-0024).
  */
 export function PedidosContent({ initialTab }: { initialTab?: Tab }) {
-  const { abrirConMensaje, abriendo, error } = useAbrirChat();
+  const { abrirConMensaje, abrirConAccion, abriendo, error } = useAbrirChat();
   const alertaRef = useRef<HTMLDivElement>(null);
   // The alert sits at the top of the page; bring it into view after a failure on a lower card.
   useEffect(() => {
@@ -21,6 +21,9 @@ export function PedidosContent({ initialTab }: { initialTab?: Tab }) {
   }, [error]);
   const preguntarEnChat = (mensaje: string) => {
     void abrirConMensaje(mensaje);
+  };
+  const consultarAsistente = (accion: string) => {
+    void abrirConAccion(accion);
   };
 
   return (
@@ -38,17 +41,20 @@ export function PedidosContent({ initialTab }: { initialTab?: Tab }) {
       <OrderHistoryPage
         initialTab={initialTab}
         onPreguntarEnChat={preguntarEnChat}
+        onConsultarAsistente={consultarAsistente}
         chatOcupado={abriendo}
         slots={{
           reembolso: (
             <HistorialDevoluciones
               onPreguntarEnChat={preguntarEnChat}
+              onConsultarAsistente={consultarAsistente}
               chatOcupado={abriendo}
             />
           ),
           reclamos: (
             <HistorialReclamos
               onPreguntarEnChat={preguntarEnChat}
+              onConsultarAsistente={consultarAsistente}
               chatOcupado={abriendo}
             />
           ),
