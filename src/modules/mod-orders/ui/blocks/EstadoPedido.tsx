@@ -94,7 +94,7 @@ function HitosVentas({ hitos }: { hitos: HitoPedido[] }) {
             </div>
             {i < hitos.length - 1 && <div className={`w-[2px] flex-1 ${h.done ? "bg-surface-ink" : "bg-border-default"}`} />}
           </div>
-          <div className="pb-4"><p className={`text-[14px] font-bold ${h.done ? "text-text-primary" : "text-text-secondary"} ${i === actual ? "underline decoration-2 underline-offset-4" : ""}`}>{h.titulo}{i === actual ? <span className="sr-only"> (estado actual)</span> : null}</p><p className="text-[12px] text-text-secondary">{h.fecha || "Pendiente"}</p></div>
+          <div className="pb-4"><p className={`text-[14px] font-bold ${h.done ? "text-text-primary" : "text-text-secondary"} ${i === actual ? "underline decoration-2 underline-offset-4" : ""}`}>{h.titulo}</p><p className="text-[12px] text-text-secondary">{h.fecha || "Pendiente"}</p></div>
         </div>
       ))}
     </>
