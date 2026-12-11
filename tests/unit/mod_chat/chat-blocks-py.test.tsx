@@ -124,7 +124,8 @@ describe("renderer de bloques de pedidos y postventa (delta M5)", () => {
 
     expect(screen.getByTestId("bloque-estado-pedido")).toBeTruthy();
     expect(screen.getByText("Pedido PED-2026-00891")).toBeTruthy();
-    expect(screen.getByText("Entrega: Av. Arequipa 123 · Lima")).toBeTruthy();
+    expect(screen.getByText("Entrega:")).toBeTruthy();
+    expect(screen.getByText(/Av\. Arequipa 123 · Lima/)).toBeTruthy();
     expect(screen.getByText("1 × Nike Revolution 7")).toBeTruthy();
     expect(screen.getByText("Pedido creado")).toBeTruthy();
     expect(screen.getByText("Pedido despachado")).toBeTruthy();
