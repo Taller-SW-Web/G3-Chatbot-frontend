@@ -77,6 +77,10 @@ describe("EstadoPedido (SPEC-17 · Scenario: Pedido en preparación)", () => {
       />
     );
 
+    expect(screen.getByText("2 × adidas Duramo SL (ADI-DUR-41)")).toBeDefined();
+    expect(screen.getByText("1 × adidas Duramo SL (ADI-DUR-42)")).toBeDefined();
+  });
+
   it("no rompe si el payload trae tipos inesperados en talla/color", () => {
     render(
       <EstadoPedido
