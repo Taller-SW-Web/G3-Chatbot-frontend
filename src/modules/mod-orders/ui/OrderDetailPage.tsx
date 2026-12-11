@@ -143,6 +143,20 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
         typeof envio.costo === "number" ||
         typeof envio.plazoEstimadoDias === "number")
   );
+  const pago = data.pago;
+  const subtotalPago = typeof pago?.subtotal === "number" ? pago.subtotal : undefined;
+  const descuentoPago =
+    typeof pago?.descuentoCupon === "number" && pago.descuentoCupon > 0
+      ? pago.descuentoCupon
+      : undefined;
+  const costoEnvioPago =
+    typeof pago?.costoEnvio === "number" && pago.costoEnvio > 0 ? pago.costoEnvio : undefined;
+  const totalPago = typeof pago?.total === "number" ? pago.total : undefined;
+  const tieneResumenPago =
+    subtotalPago !== undefined ||
+    descuentoPago !== undefined ||
+    costoEnvioPago !== undefined ||
+    totalPago !== undefined;
 
   return (
     <div className="p-4 flex flex-col gap-3">
@@ -212,6 +226,44 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
           ))
         )}
       </section>
+
+      {tieneResumenPago ? (
+        <section
+          role="region"
+          aria-label="Resumen de pago"
+          className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-1.5"
+        >
+          <h3 className="font-heading text-[14px] tracking-[0.06em] uppercase text-text-primary">
+            Resumen de pago
+          </h3>
+          {subtotalPago !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Subtotal</span>
+              <span className="text-right">{formatMoney(subtotalPago, data.moneda)}</span>
+            </div>
+          ) : null}
+          {descuentoPago !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Descuento</span>
+              <span className="text-right text-success-default">
+                - {formatMoney(descuentoPago, data.moneda)}
+              </span>
+            </div>
+          ) : null}
+          {costoEnvioPago !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Envío</span>
+              <span className="text-right">{formatMoney(costoEnvioPago, data.moneda)}</span>
+            </div>
+          ) : null}
+          {totalPago !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px] border-t border-border-default pt-1.5 mt-0.5">
+              <span className="font-bold text-text-primary">Total</span>
+              <span className="text-right font-bold">{formatMoney(totalPago, data.moneda)}</span>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {tieneEnvio && envio ? (
         <section className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-1.5">

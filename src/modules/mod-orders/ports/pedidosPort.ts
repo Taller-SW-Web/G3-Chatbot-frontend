@@ -36,9 +36,22 @@ export type PedidoEnvio = {
   plazoEstimadoDias?: number;
 };
 
+/**
+ * Desglose de pago del pedido (G5 `PedidoDetalle.pago`).
+ * `subtotal - descuentoCupon + costoEnvio = total`; los campos llegan null
+ * en pedidos antiguos, por eso son opcionales y la UI no los inventa.
+ */
+export type PedidoPago = {
+  subtotal?: number;
+  descuentoCupon?: number;
+  costoEnvio?: number;
+  total?: number;
+};
+
 export type PedidoDetalle = PedidoResumen & {
   items: PedidoLinea[];
   envio: PedidoEnvio | null;
+  pago?: PedidoPago;
   historial: { estado: string; etiqueta: string; fecha: string; completado: boolean; motivo?: string | null }[];
   seguimientoDisponible?: boolean;
   motivoAnulacion?: string | null;
