@@ -29,6 +29,10 @@ registrar (SPEC-19 Req. 4).
 Los bloques `ListaPedidos` y `EstadoPedido` siguen el contrato de `datos` del delta M5
 (`pedidoId`, `fecha`, `total`, `estado`, `estadoEtiqueta`, `canal`; `hitos` y `seguimiento`), y sus
 tipos se publican para que `mod-chat` los use sin importar el interior del módulo.
+`EstadoPedido` acepta además `talla`, `color` y `variante` opcionales por línea de producto
+(backend #365); hasta que el BFF los publique, las líneas duplicadas se diferencian con el `sku`.
+El hito actual se marca con `aria-current="step"` y un subrayado, para no repetir el estado
+junto al título (#256).
 
 ## Rutas
 

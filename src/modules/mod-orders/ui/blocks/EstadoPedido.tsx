@@ -6,9 +6,13 @@ import type {
   SeguimientoBloque,
 } from "@/modules/mod-orders/ui/blocks/tipos";
 
+function texto(value: unknown): string | null {
+  return typeof value === "string" ? value.trim() : null;
+}
+
 function etiquetaVariante(item: ItemPedidoBloque, mostrarSkuFallback: boolean): string | null {
-  const talla = item.talla?.trim();
-  const color = item.color?.trim();
+  const talla = texto(item.talla);
+  const color = texto(item.color);
   if (talla || color) {
     const partes = [
       talla ? (/^talla\b/i.test(talla) ? talla : `Talla ${talla}`) : null,
@@ -16,10 +20,12 @@ function etiquetaVariante(item: ItemPedidoBloque, mostrarSkuFallback: boolean): 
     ].filter(Boolean);
     return partes.join(" · ");
   }
-  const variante = item.variante?.trim();
+  const variante = texto(item.variante);
   if (variante) return variante;
-  if (mostrarSkuFallback && item.descripcion && item.sku?.trim()) {
-    return item.sku.trim();
+  const descripcion = texto(item.descripcion);
+  const sku = texto(item.sku);
+  if (mostrarSkuFallback && descripcion && sku) {
+    return sku;
   }
   return null;
 }
@@ -33,7 +39,7 @@ function LineaPedido({
   const items = pedido.items ?? [];
   const conteoDescripcion = new Map<string, number>();
   for (const item of items) {
-    const desc = item.descripcion?.trim();
+    const desc = texto(item.descripcion);
     if (desc) conteoDescripcion.set(desc, (conteoDescripcion.get(desc) ?? 0) + 1);
   }
   return (
@@ -50,12 +56,12 @@ function LineaPedido({
       {items.length > 0 && (
         <ul className="text-[13px] text-text-secondary flex flex-col gap-0.5">
           {items.map((item, i) => {
-            const desc = item.descripcion?.trim();
+            const desc = texto(item.descripcion);
             const duplicado = Boolean(desc && (conteoDescripcion.get(desc) ?? 0) > 1);
             const detalle = etiquetaVariante(item, duplicado);
             return (
               <li key={`${item.sku ?? item.productoId ?? "item"}-${i}`}>
-                {item.cantidad ?? 1} × {item.descripcion ?? item.sku ?? "Producto"}
+                {item.cantidad ?? 1} × {desc ?? texto(item.sku) ?? "Producto"}
                 {detalle ? ` (${detalle})` : ""}
               </li>
             );
@@ -72,10 +78,15 @@ function LineaPedido({
 }
 
 function HitosVentas({ hitos }: { hitos: HitoPedido[] }) {
+  const actual = hitos.reduce((last, h, i) => (h.done ? i : last), -1);
   return (
     <>
       {hitos.map((h, i) => (
-        <div key={`${h.titulo}-${i}`} className="flex gap-3">
+        <div
+          key={`${h.titulo}-${i}`}
+          className="flex gap-3"
+          aria-current={i === actual ? "step" : undefined}
+        >
           <div className="flex flex-col items-center">
             {/* Los pasos que aún no ocurren van en gris (SPEC-17 · Scenario: Pedido en preparación). */}
             <div className={`w-6 h-6 rounded-full border flex items-center justify-center ${h.done ? "bg-surface-ink border-surface-ink text-text-inverse" : "bg-white border-border-default text-text-secondary"}`}>
@@ -83,7 +94,7 @@ function HitosVentas({ hitos }: { hitos: HitoPedido[] }) {
             </div>
             {i < hitos.length - 1 && <div className={`w-[2px] flex-1 ${h.done ? "bg-surface-ink" : "bg-border-default"}`} />}
           </div>
-          <div className="pb-4"><p className={`text-[14px] font-bold ${h.done ? "text-text-primary" : "text-text-secondary"}`}>{h.titulo}</p><p className="text-[12px] text-text-secondary">{h.fecha || "Pendiente"}</p></div>
+          <div className="pb-4"><p className={`text-[14px] font-bold ${h.done ? "text-text-primary" : "text-text-secondary"} ${i === actual ? "underline decoration-2 underline-offset-4" : ""}`}>{h.titulo}{i === actual ? <span className="sr-only"> (estado actual)</span> : null}</p><p className="text-[12px] text-text-secondary">{h.fecha || "Pendiente"}</p></div>
         </div>
       ))}
     </>

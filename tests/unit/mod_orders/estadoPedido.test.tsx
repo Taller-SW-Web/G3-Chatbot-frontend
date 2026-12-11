@@ -50,6 +50,8 @@ describe("EstadoPedido (SPEC-17 · Scenario: Pedido en preparación)", () => {
     expect(screen.getByText("Pedido PED-2026-00139")).toBeDefined();
     // "En preparación" aparece solo una vez (en la línea de tiempo, no junto al título)
     expect(screen.getAllByText("En preparación")).toHaveLength(1);
+    const actual = screen.getByText("En preparación").closest("[aria-current]");
+    expect(actual?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByText("Entrega:").tagName).toBe("STRONG");
     expect(screen.getByText("Canal:").tagName).toBe("STRONG");
     expect(screen.getByText("2 × adidas Duramo SL (Talla 41 · Negro)")).toBeDefined();
@@ -68,6 +70,31 @@ describe("EstadoPedido (SPEC-17 · Scenario: Pedido en preparación)", () => {
           canal: "CHATBOT",
           items: [
             { sku: "ADI-DUR-41", descripcion: "adidas Duramo SL", cantidad: 2 },
+            { sku: "ADI-DUR-42", descripcion: "adidas Duramo SL", cantidad: 1 },
+          ],
+        }}
+        hitos={[{ titulo: "Pago confirmado", fecha: "09/12/2026 14:05", done: true }]}
+      />
+    );
+
+  it("no rompe si el payload trae tipos inesperados en talla/color", () => {
+    render(
+      <EstadoPedido
+        pedido={{
+          pedidoId: "PED-2026-00141",
+          fecha: "09/12/2026 14:00",
+          total: "S/ 300.00",
+          estado: "PAGADO",
+          estadoEtiqueta: "Pago confirmado",
+          canal: "CHATBOT",
+          items: [
+            {
+              sku: "ADI-DUR-41",
+              descripcion: "adidas Duramo SL",
+              cantidad: 2,
+              talla: 41 as unknown as string,
+              color: { nombre: "Negro" } as unknown as string,
+            },
             { sku: "ADI-DUR-42", descripcion: "adidas Duramo SL", cantidad: 1 },
           ],
         }}
