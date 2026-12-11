@@ -24,7 +24,7 @@ export function TerminosPage() {
 
       {/* El texto no tiene controles: la región con scroll recibe foco para leerla con
           flechas, Re Pág/Av Pág y Espacio (WCAG 2.1.1, frontend#242). */}
-      <main tabIndex={0} aria-label="Contenido de los términos y condiciones" className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex flex-col gap-4 text-text-primary text-[13px] leading-relaxed focus-visible:outline-offset-[-3px]">
+      <main /* NOSONAR(S6845): región con scroll sin controles, enfocable por WCAG 2.1.1 (axe scrollable-region-focusable) */ tabIndex={0} aria-label="Contenido de los términos y condiciones" className="flex-1 min-h-0 overflow-y-auto no-scrollbar p-4 flex flex-col gap-4 text-text-primary text-[13px] leading-relaxed focus-visible:outline-offset-[-3px]">
         <div className="rounded-md bg-white border border-border-default p-4 shadow-xs flex flex-col gap-1.5">
           <p className="font-heading text-[15px] uppercase tracking-wide text-text-primary">
             Inka Athletics · Canal Chatbot
