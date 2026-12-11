@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageBubble } from "@/modules/mod-chat/ui/MessageBubble";
 import { BotFeedback } from "@/modules/mod-chat/ui/BotFeedback";
 import type { AvisoChat, ItemChat } from "@/modules/mod-chat/ui/chatPresentacion";
@@ -10,6 +10,10 @@ export type AccionRapidaChat = {
   etiqueta: string;
   payload?: Record<string, unknown>;
 };
+
+function esPromesa(valor: unknown): valor is Promise<unknown> {
+  return typeof (valor as { then?: unknown } | null | undefined)?.then === "function";
+}
 
 /**
  * Ventana de chat: lista de mensajes, respuesta en construcción, aviso de error e
@@ -33,13 +37,23 @@ export function ChatWindow({
   typing: boolean;
   aviso?: AvisoChat | null;
   onReintentar?: () => void;
-  onQuickAction?: (accion: AccionRapidaChat) => void;
+  onQuickAction?: (accion: AccionRapidaChat) => void | Promise<unknown>;
 }) {
   // Mantiene visible lo último que llegó (mensaje, token, aviso o indicador).
   const finRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     finRef.current?.scrollIntoView?.({ block: "end" });
   }, [items, typing, aviso, pendingActionId]);
+
+  // Solo la última respuesta consolidada permite votar; el borrador en streaming no
+  // cuenta para que los pulgares no salten a un mensaje que aún se está escribiendo.
+  const ultimoBotConsolidado = items.reduce<string | null>(
+    (clave, m) => (m.rol === "bot" && !m.streaming ? m.clave : clave),
+    null
+  );
+  // El aviso "Agregando…" solo va sobre el carrusel desde el que se pulsó "+",
+  // no sobre todo el historial ni cuando el alta salió del modal de detalle.
+  const [agregandoEn, setAgregandoEn] = useState<string | null>(null);
 
   return (
     <div className="p-3 flex flex-col gap-2 pb-4">
@@ -73,11 +87,34 @@ export function ChatWindow({
                 streaming={m.streaming}
                 degradado={m.degradado}
                 motivoDegradado={m.motivoDegradado}
-                onQuickAction={onQuickAction}
+                onQuickAction={
+                  onQuickAction
+                    ? (accion) => {
+                        const resultado = onQuickAction(accion);
+                        if (accion.id !== "AGREGAR_AL_CARRITO") return;
+                        setAgregandoEn(m.clave);
+                        // Al terminar (éxito o fallo) el aviso deja de tapar el carrusel.
+                        if (esPromesa(resultado)) {
+                          void resultado.finally(() => {
+                            setAgregandoEn((actual) => (actual === m.clave ? null : actual));
+                          });
+                        }
+                      }
+                    : undefined
+                }
                 actionsBusy={actionsBusy}
                 actionFailed={actionFailed}
+                agregandoCarrito={
+                  pendingActionId === "AGREGAR_AL_CARRITO" && agregandoEn === m.clave
+                }
               />
-              {!m.streaming && <BotFeedback text={m.texto} mensajeId={m.clave} />}
+              {!m.streaming && (
+                <BotFeedback
+                  text={m.texto}
+                  mensajeId={m.clave}
+                  permiteVotar={m.clave === ultimoBotConsolidado}
+                />
+              )}
             </div>
           );
         })}
