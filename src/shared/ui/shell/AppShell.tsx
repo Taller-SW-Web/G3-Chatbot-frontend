@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, Menu2Icon, ShoppingCartIcon, XIcon } from "@/shared/ui/icons";
 import { BrandLogo } from "@/shared/ui/BrandLogo";
+import { LegalLinks } from "@/shared/ui/shell/LegalLinks";
 import { SesionIndicator } from "@/shared/auth/SesionIndicator";
 import { useChatStore } from "@/shared/auth/chatStore";
 import { container } from "@/shared/di/container";
@@ -195,62 +196,74 @@ export function AppShell({
   }
 
   return (
-    <div className="wf-phone">
-      <header className="flex items-center justify-between px-4 py-2 border-b border-border-inverse bg-surface-ink text-text-inverse sticky top-0 z-20">
-        <div className="flex items-center gap-3">
-          {esHomeChat ? (
-            <button aria-label="Abrir menú" onClick={() => setSidebar(true)}
-              className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
-              <Menu2Icon size={20} />
+    <div className="app-shell">
+      <header className="sticky top-0 z-20 border-b border-border-inverse bg-surface-ink text-text-inverse">
+        <div className="mx-auto flex w-full max-w-app items-center gap-2 px-3 py-2 sm:px-4">
+          <div className="flex shrink-0 items-center">
+            {esHomeChat ? (
+              <button aria-label="Abrir menú" onClick={() => setSidebar(true)}
+                className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
+                <Menu2Icon size={20} />
+              </button>
+            ) : (
+              <button aria-label="Volver" onClick={volver}
+                className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
+                <ArrowLeftIcon size={20} />
+              </button>
+            )}
+          </div>
+          <div className="flex min-w-0 flex-1 items-center justify-center">
+            {esHomeChat ? (
+              <button onClick={() => router.push("/")} aria-label="Ir a inicio" className="flex max-w-full items-center justify-center rounded-sm px-1 py-1">
+                <BrandLogo variant="volt" className="h-8 w-auto max-w-full object-contain sm:h-11" />
+              </button>
+            ) : (
+              <p className="min-w-0 truncate text-center font-heading uppercase tracking-[0.08em] text-[13px] sm:text-[16px]">{titulo}</p>
+            )}
+          </div>
+          <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <SesionIndicator />
+            <button aria-label="Ver carrito" onClick={() => router.push("/carrito")}
+              className="w-10 h-10 wf-btn flex shrink-0 items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
+              <ShoppingCartIcon size={20} />
             </button>
-          ) : (
-            <button aria-label="Volver" onClick={volver}
-              className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
-              <ArrowLeftIcon size={20} />
-            </button>
-          )}
-        </div>
-        {esHomeChat ? (
-          <button onClick={() => router.push("/")} aria-label="Ir a inicio" className="flex items-center justify-center rounded-sm px-1 py-1">
-            <BrandLogo variant="volt" className="h-11 w-auto" />
-          </button>
-        ) : (
-          <p className="font-heading uppercase tracking-[0.08em] text-[16px]">{titulo}</p>
-        )}
-        <div className="relative flex items-center gap-2">
-          <SesionIndicator />
-          <button aria-label="Ver carrito" onClick={() => router.push("/carrito")}
-            className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse text-lg leading-none hover:bg-surface-ink">
-            <ShoppingCartIcon size={20} />
-          </button>
-          {carrito.count > 0 && (
-            <span className={`absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-accent-volt text-surface-ink text-[11px] font-bold flex items-center justify-center border border-surface-ink ${badgeAnimated ? "badge-pop" : ""}`}>
-              {carrito.count}
-            </span>
-          )}
+            {carrito.count > 0 && (
+              <span className={`absolute -bottom-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-accent-volt text-surface-ink text-[11px] font-bold flex items-center justify-center border border-surface-ink ${badgeAnimated ? "badge-pop" : ""}`}>
+                {carrito.count}
+              </span>
+            )}
+          </div>
         </div>
       </header>
 
       {avisoCarrito && (
         <div
           role="status"
-          className="flex items-start gap-2 px-4 py-3 bg-accent-volt-soft text-accent-volt-ink border-b border-border-default text-[12px]"
+          className="border-b border-border-default bg-accent-volt-soft text-accent-volt-ink"
         >
-          <p className="flex-1">{avisoCarrito}</p>
-          <button
-            type="button"
-            aria-label="Cerrar aviso de carrito"
-            onClick={() => setAvisoCarrito(null)}
-            className="shrink-0"
-          >
-            <XIcon size={16} />
-          </button>
+          <div className="mx-auto flex w-full max-w-app items-start gap-2 px-4 py-3 text-[12px]">
+            <p className="flex-1">{avisoCarrito}</p>
+            <button
+              type="button"
+              aria-label="Cerrar aviso de carrito"
+              onClick={() => setAvisoCarrito(null)}
+              className="shrink-0"
+            >
+              <XIcon size={16} />
+            </button>
+          </div>
         </div>
       )}
 
-      <main key={initialScreen} className={`flex-1 min-h-0 bg-surface-cloud screen-enter ${initialScreen === "home" || initialScreen === "chat" ? "overflow-hidden" : "overflow-y-auto no-scrollbar"}`}>
+      {/* `max-w-app` (1200 px) acota la lectura en escritorio; en móvil ocupa todo. */}
+      <main key={initialScreen} className={`mx-auto w-full max-w-app flex-1 min-h-0 bg-surface-cloud screen-enter ${esHomeChat ? "overflow-hidden" : "overflow-y-auto no-scrollbar"}`}>
         {children}
       </main>
+
+      {/* Pie legal visible sin sesión (frontend#241) y último tramo del orden de Tab. */}
+      {initialScreen === "home" && (
+        <LegalLinks className="border-t border-border-default bg-surface-cloud" />
+      )}
 
       {sidebar && (
         <Suspense fallback={null}>
