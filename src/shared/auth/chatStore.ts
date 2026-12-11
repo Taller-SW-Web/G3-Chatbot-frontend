@@ -25,7 +25,7 @@ type ChatState = {
   authOpen: boolean;
   /** Pestaña con la que abre el modal de acceso (no se persiste). */
   authVista: "login" | "registro";
-    /** Resumen del último pedido confirmado (pantalla /exito). */
+  /** Resumen del último pedido confirmado (pantalla /exito). */
   ultimoPedido: UltimoPedido;
   /**
    * Primer mensaje que deja otra pantalla (Home o tarjetas de pedidos/postventa)
