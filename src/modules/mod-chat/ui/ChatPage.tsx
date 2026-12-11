@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpIcon } from "@/shared/ui/icons";
+import { isUnavailable, problemCode } from "@/shared/api/httpError";
 import { ChatWindow, type AccionRapidaChat } from "@/modules/mod-chat/ui/ChatWindow";
 import { AccionesRapidas } from "@/modules/mod-chat/ui/blocks/AccionesRapidas";
 import {
@@ -32,12 +33,36 @@ import { AttachmentButton } from "@/modules/mod-chat/ui/AttachmentButton";
 import { AttachmentPreviewList } from "@/modules/mod-chat/ui/AttachmentPreviewList";
 import { AttachmentPrivacyNotice } from "@/modules/mod-chat/ui/AttachmentPrivacyNotice";
 import { AttachmentSourceSheet } from "@/modules/mod-chat/ui/AttachmentSourceSheet";
+import {
+  ModalShell,
+  ProductDetailModal,
+  consultarDisponibilidadUseCase,
+  toAvailabilityState,
+  verDetalleProductoUseCase,
+  type CatalogDetail,
+} from "@/modules/mod-catalog/public";
 
 const CLAVE_AVISO_ADJUNTOS = "chat-adjunto-privacidad";
 
 const SUGERENCIAS = ["Ver ofertas", "Rastrear pedido", "Ayuda con devolución"];
 const CATEGORIAS = ["zapatillas", "polos", "chimpunes"];
 const CAMBIAN_CARRITO = new Set(["AGREGAR_AL_CARRITO", "CAMBIAR_CANTIDAD", "QUITAR_DEL_CARRITO", "VACIAR_CARRITO"]);
+
+/** Disponibilidad del SKU elegido en el detalle, traducida al estado de la UI. */
+function consultarDisponibilidadDetalle(sku: string) {
+  return consultarDisponibilidadUseCase(container.catalogo, { sku }).then((r) =>
+    toAvailabilityState(r.status)
+  );
+}
+
+/** Error visible del detalle según lo que respondió el catálogo. */
+function mensajeErrorDetalle(error: unknown): string {
+  if (problemCode(error) === "PRODUCTO_NO_DISPONIBLE") return "Producto no disponible.";
+  if (isUnavailable(error)) {
+    return "No pudimos cargar el detalle. Revisa tu conexión e intenta de nuevo.";
+  }
+  return "No pudimos cargar el detalle del producto.";
+}
 
 /**
  * `/chat/[id]`: historial y turno en vivo de una conversación real (ADR-0021).
@@ -70,9 +95,17 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [avisoAdjuntos, setAvisoAdjuntos] = useState(false);
   const [origenAdjuntos, setOrigenAdjuntos] = useState(false);
+  /** Producto cuyo detalle se pide al catálogo sin pasar por el chat/LLM. */
+  const [detalleId, setDetalleId] = useState<string | null>(null);
   const archivoAdjuntoRef = useRef<HTMLInputElement>(null);
   const camaraAdjuntoRef = useRef<HTMLInputElement>(null);
   const adjuntos = useAdjuntosChat(conversationId);
+  const detalleQuery = useQuery({
+    queryKey: ["catalogo", "detalle", detalleId],
+    queryFn: () => verDetalleProductoUseCase(container.catalogo, detalleId as string),
+    enabled: detalleId != null,
+  });
+  const detalle: CatalogDetail | null = detalleQuery.data ?? null;
   const accionOcupadaRef = useRef(false);
   /** Claves `mensajeId:acción:índice` ya ejecutadas; evita repetir al rehidratar. */
   const accionesClienteHechasRef = useRef<Set<string>>(new Set());
@@ -226,6 +259,18 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
 
   async function ejecutarAccionRapida(accion: AccionRapidaChat) {
     if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) return;
+    // El detalle se resuelve contra el catálogo en el navegador: la tarjeta no viaja al LLM
+    // (RN-CNV-13). El backend sigue pudiendo emitir `DETALLE_PRODUCTO` cuando se pide por texto.
+    if (accion.id === "VER_DETALLE_PRODUCTO") {
+      const productId = String(accion.payload?.product_id ?? "").trim();
+      if (!productId) {
+        setErrorAccion("No pudimos cargar el detalle del producto.");
+        return;
+      }
+      setErrorAccion(null);
+      setDetalleId(productId);
+      return;
+    }
     if (
       accion.id === "BUSCAR_POR_CATEGORIA" &&
       !String(accion.payload?.categoria ?? "").trim()
@@ -281,6 +326,23 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       accionOcupadaRef.current = false;
       setPendingActionId(null);
     }
+  }
+
+  /** Agrega la variante elegida en el detalle reutilizando la acción directa del chat. */
+  function agregarDesdeDetalle(
+    producto: CatalogDetail,
+    sel: { sku: string | null; talla: string | null; color: string | null }
+  ) {
+    const payload: Record<string, unknown> = { product_id: producto.product_id };
+    if (sel.sku) payload.sku = sel.sku;
+    if (sel.talla) payload.talla = sel.talla;
+    if (sel.color) payload.color = sel.color;
+    setDetalleId(null);
+    void ejecutarAccionRapida({
+      id: "AGREGAR_AL_CARRITO",
+      etiqueta: "Agregar al carrito",
+      payload,
+    });
   }
 
   if (historialFallido(estado, error)) {
@@ -425,6 +487,35 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
           </button>
         </div>
       </div>
+      {detalleId != null && detalle == null && (
+        <ModalShell title="Detalle de producto" onClose={() => setDetalleId(null)}>
+          {detalleQuery.isError ? (
+            <>
+              <p data-testid="detalle-error" className="text-[13px] text-text-secondary">
+                {mensajeErrorDetalle(detalleQuery.error)}
+              </p>
+              <button
+                onClick={() => void detalleQuery.refetch()}
+                className="wf-chip py-2 text-[13px] font-bold text-text-primary"
+              >
+                Reintentar
+              </button>
+            </>
+          ) : (
+            <p data-testid="detalle-cargando" className="text-[13px] text-text-secondary">
+              Cargando detalle…
+            </p>
+          )}
+        </ModalShell>
+      )}
+      {detalleId != null && detalle != null && (
+        <ProductDetailModal
+          p={detalle}
+          onClose={() => setDetalleId(null)}
+          onAdd={(sel) => agregarDesdeDetalle(detalle, sel)}
+          consultarDisponibilidad={consultarDisponibilidadDetalle}
+        />
+      )}
       {avisoAdjuntos && (
         <AttachmentPrivacyNotice
           onAceptar={aceptarAvisoAdjuntos}
