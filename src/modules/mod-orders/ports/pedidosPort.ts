@@ -36,9 +36,24 @@ export type PedidoEnvio = {
   plazoEstimadoDias?: number;
 };
 
+/**
+ * Desglose de pago del pedido (`PedidoDetalle.pago` de G5; backend#361).
+ * `subtotal - descuentoCupon + costoEnvio = total`; `subtotal` y `costoEnvio`
+ * pueden llegar null y `pago` falta en pedidos de reemplazo, por eso son
+ * opcionales y la UI no los inventa. G5 serializa `Decimal` como string: el
+ * adapter lo normaliza a número antes de exponerlo.
+ */
+export type PedidoPago = {
+  subtotal?: number;
+  descuentoCupon?: number;
+  costoEnvio?: number;
+  total?: number;
+};
+
 export type PedidoDetalle = PedidoResumen & {
   items: PedidoLinea[];
   envio: PedidoEnvio | null;
+  pago?: PedidoPago;
   historial: { estado: string; etiqueta: string; fecha: string; completado: boolean; motivo?: string | null }[];
   seguimientoDisponible?: boolean;
   motivoAnulacion?: string | null;

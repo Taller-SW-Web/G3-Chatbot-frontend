@@ -12,6 +12,7 @@ import {
   motivoReclamoNoDisponible,
   pedidoAdmiteReclamo,
 } from "@/modules/mod-orders/domain/utils/elegibilidadReclamo";
+import { resolverResumenPago } from "@/modules/mod-orders/domain/utils/pagoUtils";
 
 const DATE_TIME = new Intl.DateTimeFormat("es-PE", {
   day: "2-digit",
@@ -149,6 +150,7 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
         typeof envio.costo === "number" ||
         typeof envio.plazoEstimadoDias === "number")
   );
+  const resumenPago = resolverResumenPago(data.pago);
 
   return (
     <div className="p-4 flex flex-col gap-3">
@@ -218,6 +220,44 @@ export function OrderDetailPage({ csatSlot }: { csatSlot?: ReactNode }) {
           ))
         )}
       </section>
+
+      {resumenPago ? (
+        <section
+          role="region"
+          aria-label="Resumen de pago"
+          className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-1.5"
+        >
+          <h3 className="font-heading text-[14px] tracking-[0.06em] uppercase text-text-primary">
+            Resumen de pago
+          </h3>
+          {resumenPago.subtotal !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Subtotal</span>
+              <span className="text-right">{formatMoney(resumenPago.subtotal, data.moneda)}</span>
+            </div>
+          ) : null}
+          {resumenPago.descuento !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Descuento</span>
+              <span className="text-right text-success-strong">
+                - {formatMoney(resumenPago.descuento, data.moneda)}
+              </span>
+            </div>
+          ) : null}
+          {resumenPago.costoEnvio !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px]">
+              <span className="text-text-secondary">Envío</span>
+              <span className="text-right">{formatMoney(resumenPago.costoEnvio, data.moneda)}</span>
+            </div>
+          ) : null}
+          {resumenPago.total !== undefined ? (
+            <div className="flex justify-between gap-3 text-[13px] border-t border-border-default pt-1.5 mt-0.5">
+              <span className="font-bold text-text-primary">Total</span>
+              <span className="text-right font-bold">{formatMoney(resumenPago.total, data.moneda)}</span>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {tieneEnvio && envio ? (
         <section className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-1.5">
