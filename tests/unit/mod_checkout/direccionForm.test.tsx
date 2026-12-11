@@ -131,6 +131,49 @@ it("prellena documento y dirección desde checkout.summary (SPEC-12 :89-91, :104
   expect(screen.getByTestId("aviso-direccion-guardada")).toBeDefined();
 });
 
+it("ofrece los 50 distritos del ubigeo y resuelve departamento y provincia (RN-CHK-03)", () => {
+  render(<DireccionForm onValid={vi.fn()} />);
+  const select = screen.getByLabelText("Distrito de entrega") as HTMLSelectElement;
+
+  // 50 distritos + la opción vacía "Elige un distrito".
+  expect(select.querySelectorAll("option")).toHaveLength(51);
+  expect(screen.getByRole("option", { name: "Barranco" })).toBeDefined();
+  expect(screen.getByRole("option", { name: "Comas" })).toBeDefined();
+  expect(screen.getByRole("option", { name: "Ventanilla" })).toBeDefined();
+  expect(screen.queryByTestId("direccion-ubicacion")).toBeNull();
+
+  fireEvent.change(select, { target: { value: "Barranco" } });
+  expect(screen.getByTestId("direccion-ubicacion").textContent).toBe("Lima · Lima");
+
+  fireEvent.change(select, { target: { value: "La Punta" } });
+  expect(screen.getByTestId("direccion-ubicacion").textContent).toBe("Callao · Callao");
+});
+
+it("publica destinatario, dirección y distrito sin esperar el documento (RN-CHK-03)", async () => {
+  const onValid = vi.fn();
+  const onDireccionValid = vi.fn();
+
+  render(<DireccionForm onValid={onValid} onDireccionValid={onDireccionValid} />);
+  fireEvent.change(screen.getByLabelText("Nombre completo"), { target: { value: "Ana Pérez" } });
+  fireEvent.change(screen.getByLabelText("Dirección exacta"), { target: { value: "Av. Arequipa 123" } });
+  fireEvent.change(screen.getByLabelText("Distrito de entrega"), { target: { value: "Barranco" } });
+
+  await waitFor(() =>
+    expect(onDireccionValid).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nombre: "Ana Pérez",
+        direccion: "Av. Arequipa 123",
+        distrito: "Barranco",
+      })
+    )
+  );
+  // El documento sigue pendiente: el pago no se habilita.
+  expect(onValid).toHaveBeenLastCalledWith(null);
+
+  fireEvent.change(screen.getByLabelText("Número de documento"), { target: { value: "12345678" } });
+  await waitFor(() => expect(onValid).toHaveBeenLastCalledWith(expect.objectContaining({ docNum: "12345678" })));
+});
+
 it("no muestra errores de validación al montar vacío ni tras pulsar Cambiar antes de interactuar (#248)", () => {
   render(
     <DireccionForm

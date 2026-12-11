@@ -1,9 +1,10 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { TruckIcon, MessagePlusIcon } from "@/shared/ui/icons";
 import { EstadoPedido } from "@/modules/mod-orders/ui/blocks/EstadoPedido";
+import { useVolverAlHistorial } from "@/modules/mod-orders/ui/useVolverAlHistorial";
 import { container } from "@/shared/di/container";
 
 const DATE_TIME = new Intl.DateTimeFormat("es-PE", {
@@ -41,9 +42,9 @@ export function SeguimientoPage({
   onPreguntarEnChat?: (mensaje: string) => void;
   chatOcupado?: boolean;
 } = {}) {
-  const router = useRouter();
   const params = useSearchParams();
   const pedidoId = params.get("pedidoId") ?? "";
+  const volverAlHistorial = useVolverAlHistorial();
 
   const seguimiento = useQuery({
     queryKey: ["seguimiento", pedidoId],
@@ -59,7 +60,7 @@ export function SeguimientoPage({
         <h2 className="font-heading text-[20px]">Seguimiento del pedido</h2>
         <p className="text-[14px] text-text-secondary">Elige un pedido desde tu historial.</p>
         <button
-          onClick={() => router.push("/pedidos")}
+          onClick={volverAlHistorial}
           className="wf-btn w-full py-3 text-[12px] font-bold bg-action-primary text-surface-ink"
         >
           IR A MIS PEDIDOS
@@ -85,7 +86,7 @@ export function SeguimientoPage({
           REINTENTAR
         </button>
         <button
-          onClick={() => router.push("/pedidos")}
+          onClick={volverAlHistorial}
           className="text-[14px] font-semibold underline text-text-secondary"
         >
           Volver al historial
@@ -156,7 +157,7 @@ export function SeguimientoPage({
         </button>
       ) : null}
       <button
-        onClick={() => router.push("/pedidos")}
+        onClick={volverAlHistorial}
         className="text-[14px] font-semibold underline text-text-secondary"
       >
         Volver al historial

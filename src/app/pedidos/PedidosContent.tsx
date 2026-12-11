@@ -2,17 +2,16 @@
 
 import { useEffect, useRef } from "react";
 import { OrderHistoryPage } from "@/modules/mod-orders/public";
+import type { TabHistorial } from "@/modules/mod-orders/public";
 import { HistorialDevoluciones, HistorialReclamos } from "@/modules/mod-postventa/public";
 import { useAbrirChat } from "@/modules/mod-chat/public";
-
-type Tab = "proceso" | "entregados" | "reembolso" | "reclamos";
 
 /**
  * Composition root cliente de `/pedidos` y `/pedidos/[tab]`: inyecta las pestañas
  * de `mod-postventa` y la apertura de chat de `mod-chat` (RN-CNV-31) sin acoplar
  * `mod-orders` ni `mod-postventa` con `mod-chat` (ADR-0024).
  */
-export function PedidosContent({ initialTab }: { initialTab?: Tab }) {
+export function PedidosContent({ initialTab }: { initialTab?: TabHistorial }) {
   const { abrirConMensaje, abrirConAccion, abriendo, error } = useAbrirChat();
   const alertaRef = useRef<HTMLDivElement>(null);
   // The alert sits at the top of the page; bring it into view after a failure on a lower card.

@@ -33,6 +33,19 @@ pnpm modules:sync   # regenera src/modules/registry.generated.ts
 pnpm modules:check  # ids, rutas, registry, estructura, fronteras y contrato
 ```
 
+## Tokens de spacing y anchos
+
+`src/app/globals.css` define la escala de spacing `--spacing-xs|sm|md|lg|xl`
+(4/8/16/24/32 px) que consumen `gap-*`, `p-*`, `m-*`, etc. En Tailwind v4 esos
+mismos tokens también generan utilidades de ancho: `max-w-xs` compila a
+`max-width: var(--spacing-xs)` (4 px), no a la escala de contenedores.
+
+Regla: no usar `max-w-{xs,sm,md,lg,xl}` ni `w-{xs,sm,md,lg,xl}`. Para anchos,
+usar valores explícitos (`max-w-[320px]`), `max-w-app` (`--container-app`,
+1200 px) o la escala real de Tailwind (`max-w-3xl`, `w-48`). El guard es
+`tests/unit/shared/spacingWidthTokens.test.ts`: escanea `src/**/*.{ts,tsx,css}` en
+`pnpm test` y falla indicando archivo y línea si la clase reaparece.
+
 ## Variables de entorno
 
 ```bash

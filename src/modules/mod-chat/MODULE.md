@@ -31,7 +31,7 @@ El store de sesión (`useChatStore`) vive en `shared/auth/chatStore` porque lo u
 
 ### Retroalimentación (SPEC-24)
 
-- `POST /mensajes/{mensajeId}/reaccion`: pulgares por mensaje con estado optimista y reintento silencioso. Copiar no llama al backend.
+- `POST /mensajes/{mensajeId}/reaccion`: pulgares solo en la última respuesta consolidada, con estado optimista y reintento silencioso (decisión D6). Las respuestas anteriores conservan "Copiar" y una reacción ya registrada queda como estado estático, sin botones para cambiarla. Copiar no llama al backend.
 - `POST /sugerencias`: formulario de `/sugerencias` conectado, con captura JPG/PNG opcional y `Idempotency-Key`; muestra el código de seguimiento que devuelve el backend.
 
 ### Adjuntos (SPEC-23)
@@ -57,12 +57,14 @@ rehidratar el historial. `/buscar` recibe el término en `payload.q`.
 (SPEC-05 Req. 8), queda registrada en el historial y el `ChatPage` abre `ProductDetailModal` con el
 `product_id` del bloque `DETALLE_PRODUCTO` o, en su defecto, del payload. `AGREGAR_AL_CARRITO` se
 espera antes de cerrar el modal; si el chat está ocupado o la acción falla, el modal sigue abierto
-con un aviso `role="alert"`.
+con un aviso `role="alert"`. Al agregar desde el "+" de un `CARRUSEL_PRODUCTOS`, el carrusel pulsado
+queda inerte y muestra un overlay "Agregando…" (`role="status"`, `aria-busy="true"`) hasta que la
+acción termina; el alta desde el modal conserva su propio aviso.
 
 ## Accesibilidad
 
 - El historial es una región viva `role="log"` (`aria-live="polite"`, `aria-relevant="additions"`) y el indicador de escritura `role="status"`; con `prefers-reduced-motion: reduce` los puntos de `.tdot` dejan de animarse.
-- Las acciones de feedback (`BotFeedback`) son un `role="group"` con nombre accesible “Calificar respuesta”.
+- Las acciones de feedback (`BotFeedback`) son un `role="group"`: "Calificar respuesta" en la última respuesta y "Acciones de respuesta" en las anteriores. La reacción registrada de una respuesta anterior se anuncia como imagen con nombre accesible "Reacción registrada: me sirvió / no me sirvió".
 - Los títulos de error usan `text-error-strong` sobre `bg-error-background` (5,10:1) para cumplir WCAG 1.4.3; el placeholder global sale del token `--color-text-placeholder` (5,39:1 sobre blanco).
 
 ## Pruebas
