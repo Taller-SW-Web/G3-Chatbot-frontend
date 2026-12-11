@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpIcon } from "@/shared/ui/icons";
+import { isUnavailable, problemCode } from "@/shared/api/httpError";
 import { ChatWindow, type AccionRapidaChat } from "@/modules/mod-chat/ui/ChatWindow";
 import { AccionesRapidas } from "@/modules/mod-chat/ui/blocks/AccionesRapidas";
 import {
@@ -25,6 +26,8 @@ import {
   terminoDeBusqueda,
   type AccionClienteChat,
 } from "@/modules/mod-chat/domain/utils/accionesCliente";
+import { detalleDeBloque } from "@/modules/mod-chat/domain/utils/bloquesChat";
+import type { Bloque, BloqueDetalle, BloqueError } from "@/modules/mod-chat/domain/entities/Bloque";
 import { container } from "@/shared/di/container";
 import { MENSAJE_MAX_CARACTERES } from "@/modules/mod-chat/application/enviarMensajeUseCase";
 import { ADJUNTOS_MAX_POR_MENSAJE } from "@/modules/mod-chat/domain/entities/Adjunto";
@@ -32,12 +35,63 @@ import { AttachmentButton } from "@/modules/mod-chat/ui/AttachmentButton";
 import { AttachmentPreviewList } from "@/modules/mod-chat/ui/AttachmentPreviewList";
 import { AttachmentPrivacyNotice } from "@/modules/mod-chat/ui/AttachmentPrivacyNotice";
 import { AttachmentSourceSheet } from "@/modules/mod-chat/ui/AttachmentSourceSheet";
+import {
+  ModalShell,
+  ProductDetailModal,
+  consultarDisponibilidadUseCase,
+  toAvailabilityState,
+  verDetalleProductoUseCase,
+  type CatalogDetail,
+} from "@/modules/mod-catalog/public";
 
 const CLAVE_AVISO_ADJUNTOS = "chat-adjunto-privacidad";
 
 const SUGERENCIAS = ["Ver ofertas", "Rastrear pedido", "Ayuda con devolución"];
 const CATEGORIAS = ["zapatillas", "polos", "chimpunes"];
 const CAMBIAN_CARRITO = new Set(["AGREGAR_AL_CARRITO", "CAMBIAR_CANTIDAD", "QUITAR_DEL_CARRITO", "VACIAR_CARRITO"]);
+
+/** Disponibilidad del SKU elegido en el detalle, traducida al estado de la UI. */
+function consultarDisponibilidadDetalle(sku: string) {
+  return consultarDisponibilidadUseCase(container.catalogo, { sku }).then((r) =>
+    toAvailabilityState(r.status)
+  );
+}
+
+/** Error visible del detalle según lo que respondió el catálogo. */
+function mensajeErrorDetalle(error: unknown): string {
+  if (problemCode(error) === "PRODUCTO_NO_DISPONIBLE") return "Producto no disponible.";
+  if (isUnavailable(error)) {
+    return "No pudimos cargar el detalle. Revisa tu conexión e intenta de nuevo.";
+  }
+  return "No pudimos cargar el detalle del producto.";
+}
+
+/** Resultado de una acción rápida: `ocupado` distingue «no se intentó» de «falló». */
+type ResultadoAccionRapida =
+  | { ok: true }
+  | { ok: false; ocupado: boolean; mensaje?: string };
+
+/**
+ * `product_id` para abrir el detalle: el del bloque `DETALLE_PRODUCTO` que devolvió
+ * el backend o, como respaldo, el que viajó en el payload de la acción.
+ */
+function productIdDelResultado(bloques: Bloque[], payload?: Record<string, unknown>): string | null {
+  const bloqueDetalle = bloques.find((bloque) => bloque.tipo === "DETALLE_PRODUCTO");
+  if (bloqueDetalle) {
+    const detalle = detalleDeBloque(bloqueDetalle as BloqueDetalle);
+    if (detalle?.product_id.trim()) return detalle.product_id;
+  }
+  const delPayload = payload?.product_id;
+  return typeof delPayload === "string" && delPayload.trim() ? delPayload.trim() : null;
+}
+
+/** Primer error del resultado REST; el detalle no se abre si el backend lo rechazó. */
+function errorDelResultado(bloques: Bloque[]): string | null {
+  const bloqueError = bloques.find((bloque) => bloque.tipo === "ERROR") as BloqueError | undefined;
+  if (!bloqueError) return null;
+  if (bloqueError.code === "PRODUCTO_NO_DISPONIBLE") return "Producto no disponible.";
+  return mensajePorCodigo(bloqueError.code);
+}
 
 /**
  * `/chat/[id]`: historial y turno en vivo de una conversación real (ADR-0021).
@@ -73,10 +127,22 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const [accionFallida, setAccionFallida] = useState(false);
   const [avisoAdjuntos, setAvisoAdjuntos] = useState(false);
   const [origenAdjuntos, setOrigenAdjuntos] = useState(false);
+  /** Producto cuyo detalle se muestra en el modal (el `product_id` lo fija la acción REST). */
+  const [detalleId, setDetalleId] = useState<string | null>(null);
+  /** Error de «Agregar» visible sobre el modal; el modal no se cierra si falla. */
+  const [detalleAviso, setDetalleAviso] = useState<string | null>(null);
   const archivoAdjuntoRef = useRef<HTMLInputElement>(null);
   const camaraAdjuntoRef = useRef<HTMLInputElement>(null);
   const adjuntos = useAdjuntosChat(conversationId);
+  const detalleQuery = useQuery({
+    queryKey: ["catalogo", "detalle", detalleId],
+    queryFn: () => verDetalleProductoUseCase(container.catalogo, detalleId as string),
+    enabled: detalleId != null,
+    retry: false,
+  });
+  const detalle: CatalogDetail | null = detalleQuery.data ?? null;
   const accionOcupadaRef = useRef(false);
+  const agregandoDetalleRef = useRef(false);
   /** Claves `mensajeId:acción:índice` ya ejecutadas; evita repetir al rehidratar. */
   const accionesClienteHechasRef = useRef<Set<string>>(new Set());
   /** Mensajes que ya existían al cargar el historial: no disparan acciones de cliente. */
@@ -217,19 +283,21 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   }
 
   const ejecutarAccionRapida = useCallback(
-    async (accion: AccionRapidaChat) => {
-      if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) return;
+    async (accion: AccionRapidaChat): Promise<ResultadoAccionRapida> => {
+      if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) {
+        return { ok: false, ocupado: true };
+      }
       if (
         accion.id === "BUSCAR_POR_CATEGORIA" &&
         !String(accion.payload?.categoria ?? "").trim()
       ) {
         setErrorAccion(null);
         setEligeCategoria(true);
-        return;
+        return { ok: true };
       }
 
       if (esAccionCliente(accion.id)) {
-        if (accionOcupadaRef.current) return;
+        if (accionOcupadaRef.current) return { ok: false, ocupado: true };
         accionOcupadaRef.current = true;
         setPendingActionId(accion.id);
         setErrorAccion(null);
@@ -241,13 +309,14 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
             indice: 0,
           });
           setEligeCategoria(false);
+          return { ok: true };
         } catch {
           setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
+          return { ok: false, ocupado: false };
         } finally {
           accionOcupadaRef.current = false;
           setPendingActionId(null);
         }
-        return;
       }
 
       accionOcupadaRef.current = true;
@@ -255,23 +324,46 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       setErrorAccion(null);
       setAccionFallida(false);
       try {
-        await ejecutarAccionChatUseCase(container.chat, {
+        // Toda acción de botón viaja por REST al mismo caso de uso que usa el LLM
+        // (SPEC-05 Req. 8). El detalle se abre después, con el `product_id` del resultado:
+        // la tarjeta no se resuelve en el cliente ni pasa por el LLM (RN-CNV-13).
+        const resultado = await ejecutarAccionChatUseCase(container.chat, {
           conversacionId: conversationId,
           accion: { tipo: accion.id, payload: accion.payload ?? {} },
         });
+        const bloques = resultado?.bloques ?? [];
+        const error = errorDelResultado(bloques);
         setEligeCategoria(false);
         // Cart-changing actions: refresh the cart cache so the header badge matches the server.
         if (CAMBIAN_CARRITO.has(accion.id)) {
           void queryClient.invalidateQueries({ queryKey: ["carrito"] });
         }
+        if (accion.id === "VER_DETALLE_PRODUCTO") {
+          const productId = productIdDelResultado(bloques, accion.payload);
+          if (error) {
+            setErrorAccion(error);
+            setAccionFallida(true);
+          } else if (!productId) {
+            setErrorAccion("No pudimos cargar el detalle del producto.");
+          } else {
+            setDetalleAviso(null);
+            setDetalleId(productId);
+          }
+        }
+        // El backend ya registró el mensaje de herramienta y la respuesta: recargar
+        // el historial deja visible la acción directa en la conversación.
         try {
           await recargarSilencioso();
         } catch {
-          setErrorAccion("La acción se completó, pero no se pudo actualizar el historial.");
+          if (!error) setErrorAccion("La acción se completó, pero no se pudo actualizar el historial.");
         }
+        if (error) return { ok: false, ocupado: false, mensaje: error };
+        return { ok: true };
       } catch {
-        setErrorAccion("No se pudo completar la acción. Inténtalo de nuevo.");
+        const mensaje = "No se pudo completar la acción. Inténtalo de nuevo.";
+        setErrorAccion(mensaje);
         setAccionFallida(true);
+        return { ok: false, ocupado: false, mensaje };
       } finally {
         accionOcupadaRef.current = false;
         setPendingActionId(null);
@@ -319,6 +411,52 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     setPrimeraAccion,
     setPrimerMensaje,
   ]);
+
+  /** Cierra el detalle y limpia el aviso de «Agregar» para que no reaparezca al reabrir. */
+  const cerrarDetalle = useCallback(() => {
+    setDetalleId(null);
+    setDetalleAviso(null);
+  }, []);
+
+  /**
+   * Agrega la variante elegida por REST y espera la confirmación antes de cerrar.
+   * Si el chat está ocupado o la acción falla, el modal sigue abierto con un aviso visible:
+   * el clic nunca se pierde en silencio.
+   */
+  async function agregarDesdeDetalle(
+    producto: CatalogDetail,
+    sel: { sku: string | null; talla: string | null; color: string | null }
+  ) {
+    if (agregandoDetalleRef.current) return;
+    const payload: Record<string, unknown> = { product_id: producto.product_id };
+    if (sel.sku) payload.sku = sel.sku;
+    if (sel.talla) payload.talla = sel.talla;
+    if (sel.color) payload.color = sel.color;
+
+    if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) {
+      setDetalleAviso("Espera a que termine la acción en curso para agregar el producto.");
+      return;
+    }
+
+    agregandoDetalleRef.current = true;
+    setDetalleAviso(null);
+    try {
+      const resultado = await ejecutarAccionRapida({
+        id: "AGREGAR_AL_CARRITO",
+        etiqueta: "Agregar al carrito",
+        payload,
+      });
+      if (resultado.ok) {
+        cerrarDetalle();
+      } else if (resultado.ocupado) {
+        setDetalleAviso("Espera a que termine la acción en curso para agregar el producto.");
+      } else {
+        setDetalleAviso(resultado.mensaje ?? "No se pudo agregar el producto. Inténtalo de nuevo.");
+      }
+    } finally {
+      agregandoDetalleRef.current = false;
+    }
+  }
 
   if (historialFallido(estado, error)) {
     return (
@@ -376,7 +514,13 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
                 payload: { categoria },
               }))}
               busy={bloqueado}
-              onAccion={bloqueado ? undefined : ejecutarAccionRapida}
+              onAccion={
+                bloqueado
+                  ? undefined
+                  : (accion) => {
+                      void ejecutarAccionRapida(accion);
+                    }
+              }
             />
           </div>
         )}
@@ -463,6 +607,61 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
           </button>
         </div>
       </div>
+      {detalleId != null && detalle == null && (
+        <ModalShell title="Detalle de producto" onClose={cerrarDetalle}>
+          {detalleQuery.isError ? (
+            <>
+              <p
+                data-testid="detalle-error"
+                role="alert"
+                className="text-[13px] text-text-secondary"
+              >
+                {mensajeErrorDetalle(detalleQuery.error)}
+              </p>
+              <button
+                onClick={() => void detalleQuery.refetch()}
+                className="wf-chip py-2 text-[13px] font-bold text-text-primary"
+              >
+                Reintentar
+              </button>
+            </>
+          ) : (
+            <p
+              data-testid="detalle-cargando"
+              role="status"
+              className="text-[13px] text-text-secondary"
+            >
+              Cargando detalle…
+            </p>
+          )}
+        </ModalShell>
+      )}
+      {detalleId != null && detalle != null && (
+        <ProductDetailModal
+          p={detalle}
+          onClose={cerrarDetalle}
+          onAdd={(sel) => void agregarDesdeDetalle(detalle, sel)}
+          consultarDisponibilidad={consultarDisponibilidadDetalle}
+        />
+      )}
+      {detalleId != null && pendingActionId === "AGREGAR_AL_CARRITO" && !detalleAviso && (
+        <p
+          data-testid="detalle-agregando"
+          role="status"
+          className="fixed inset-x-4 bottom-4 z-50 rounded-md border border-border-default bg-white p-3 text-[13px] text-text-secondary shadow-lg"
+        >
+          Agregando al carrito…
+        </p>
+      )}
+      {detalleAviso && (
+        <p
+          data-testid="detalle-aviso"
+          role="alert"
+          className="fixed inset-x-4 bottom-4 z-50 rounded-md border border-error-default bg-error-background p-3 text-[13px] text-error-strong shadow-lg"
+        >
+          {detalleAviso}
+        </p>
+      )}
       {avisoAdjuntos && (
         <AttachmentPrivacyNotice
           onAceptar={aceptarAvisoAdjuntos}
