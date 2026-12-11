@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { CartPage } from "@/modules/mod-cart/ui/CartPage";
@@ -357,6 +357,72 @@ describe("CartPage: cupón (SPEC-13)", () => {
     renderCart();
 
     expect(screen.queryByTestId("cupon-carrito")).toBeNull();
+  });
+});
+
+describe("CartPage: precio final y regular por línea (#258)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    h.cartData = undefined;
+    h.CARRITO.descuentos = [];
+    h.CARRITO.total = 100;
+    useChatStore.setState({ cliente: null, ultimaConversacionId: null });
+  });
+
+  afterEach(() => {
+    cleanup();
+    h.cartData = undefined;
+  });
+
+  function linea(extra: Record<string, unknown> = {}) {
+    return { ...h.CARRITO.lineas[0], ...extra };
+  }
+
+  it("muestra el precio final, el regular tachado y el ahorro en una oferta", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 80, precio_regular: 100, precio_final: 80, ahorro_pct: 20 })],
+      subtotal: 80,
+      total: 80,
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    const regular = fila.querySelector("s");
+    expect(regular?.textContent).toBe("S/ 100.00");
+    expect(within(fila).getByText("Precio regular")).toBeTruthy();
+    expect(within(fila).getByText("S/ 80.00")).toBeTruthy();
+    expect(within(fila).getByText("20% de ahorro")).toBeTruthy();
+    expect(within(fila).getByText("S/ 100.00").tagName).toBe("S");
+  });
+
+  it("sin oferta no tacha el precio ni muestra el badge de ahorro", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 100, precio_regular: 100, precio_final: 100, ahorro_pct: 0 })],
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
+  });
+
+  it("con un payload antiguo sin campos nuevos cae a precio", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      lineas: [linea({ precio: 100, precio_regular: undefined, precio_final: undefined })],
+    };
+
+    renderCart();
+
+    const fila = screen.getByTestId("linea-carrito");
+    expect(fila.querySelector("s")).toBeNull();
+    expect(within(fila).queryByText(/de ahorro/)).toBeNull();
+    expect(within(fila).getByText("S/ 100.00")).toBeTruthy();
   });
 });
 
