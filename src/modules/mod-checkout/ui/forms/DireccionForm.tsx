@@ -169,6 +169,15 @@ export function DireccionForm({
     }
   }, [direccionGuardada, savedAsInput, selectedSaved, cambiado, dirtyFields.direccion, dirtyFields.distrito, setValue]);
 
+  // RN-CHK-02: el documento del backend puede llegar después del montaje
+  // (consulta al titular). Solo rellena los campos que el cliente no tocó.
+  useEffect(() => {
+    if (!documentoPrevio) return;
+    if (dirtyFields.docTipo || dirtyFields.docNum) return;
+    setValue("docTipo", documentoPrevio.tipo, { shouldValidate: false, shouldTouch: false });
+    setValue("docNum", documentoPrevio.numero, { shouldValidate: false, shouldTouch: false });
+  }, [documentoPrevio, dirtyFields.docTipo, dirtyFields.docNum, setValue]);
+
   useEffect(() => {
     if (!documentoPrevio?.numero || dirtyFields.docNum) return;
     if (tipoValido(documentoPrevio.tipo) && !dirtyFields.docTipo) {

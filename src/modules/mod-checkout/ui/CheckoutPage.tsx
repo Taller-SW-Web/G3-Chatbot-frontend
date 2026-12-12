@@ -131,6 +131,24 @@ export function CheckoutPage() {
   const queryClient = useQueryClient();
   const customerKey = cliente?.id ?? cliente?.correo;
   const documentoPrevio = getLastCheckoutDocument(customerKey);
+  // RN-CHK-02: tras recargar u otra pestaña, la memoria de la SPA se pierde;
+  // el backend devuelve el documento de la última compra completada del titular.
+  const ultimoDocumentoQuery = useQuery({
+    queryKey: ["checkout-ultimo-documento", customerKey ?? "anon"],
+    queryFn: async () => {
+      if (!container.checkout.obtenerUltimoDocumento) return null;
+      try {
+        return await container.checkout.obtenerUltimoDocumento();
+      } catch {
+        // SPEC-12: un fallo de lectura no bloquea el checkout.
+        return null;
+      }
+    },
+    enabled: Boolean(cliente && !documentoPrevio),
+    retry: false,
+    staleTime: 60_000,
+  });
+  const documentoPrevioFinal = documentoPrevio ?? ultimoDocumentoQuery.data ?? null;
   const direccionesQuery = useQuery({
     queryKey: ["checkout-direcciones", customerKey ?? "anon"],
     queryFn: async () => {
@@ -510,7 +528,7 @@ export function CheckoutPage() {
             onGuardarChange={setGuardarDireccion}
             summary={checkoutSesion?.summary}
             direccionesGuardadas={direccionesQuery.data ?? []}
-            documentoPrevio={documentoPrevio}
+            documentoPrevio={documentoPrevioFinal}
             avisoDireccion={avisoDireccion}
           />
           {sinCobertura ? (

@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 const mockApi = {
   listarCarrito: vi.fn(),
   listarDireccionesGuardadas: vi.fn(),
+  obtenerUltimoDocumento: vi.fn(),
   iniciarCheckout: vi.fn(),
   pagarCheckout: vi.fn(),
   // SPEC-12: la dirección se cotiza contra Despacho antes de confirmar.
@@ -41,6 +42,7 @@ vi.mock("@/shared/di/container", () => ({
     },
     checkout: {
       listarDireccionesGuardadas: (...args: unknown[]) => mockApi.listarDireccionesGuardadas(...args),
+      obtenerUltimoDocumento: (...args: unknown[]) => mockApi.obtenerUltimoDocumento(...args),
       iniciarCheckout: (...args: unknown[]) => mockApi.iniciarCheckout(...args),
       pagarCheckout: (...args: unknown[]) => mockApi.pagarCheckout(...args),
     },
@@ -86,6 +88,8 @@ function resetStore() {
   clearLastCheckoutDocument();
   mockApi.listarDireccionesGuardadas.mockReset();
   mockApi.listarDireccionesGuardadas.mockResolvedValue([]);
+  mockApi.obtenerUltimoDocumento.mockReset();
+  mockApi.obtenerUltimoDocumento.mockResolvedValue(null);
   mockApi.iniciarCheckout.mockReset();
   mockApi.listarCarrito.mockReset();
   mockApi.listarCarrito.mockResolvedValue({
@@ -954,5 +958,18 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
     llenarDireccionValida();
     const btn = screen.getByRole("button", { name: /Continuar al pago/i });
     await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(false));
+  });
+
+  it("prellena el documento de la última compra completada tras recargar (RN-CHK-02)", async () => {
+    mockApi.obtenerUltimoDocumento.mockResolvedValueOnce({ tipo: "DNI", numero: "72458912" });
+
+    renderCheckout();
+
+    await waitFor(() => {
+      expect((screen.getByLabelText("Número de documento") as HTMLInputElement).value).toBe(
+        "72458912"
+      );
+    });
+    expect((screen.getByLabelText("Tipo de documento") as HTMLSelectElement).value).toBe("DNI");
   });
 });
