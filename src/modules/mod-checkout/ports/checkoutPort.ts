@@ -1,5 +1,6 @@
 /** Contrato REST de checkout y pago (SPEC-12, SPEC-14). */
 import type { TipoDocumento } from "@/shared/auth/Cliente";
+import type { UltimoDocumentoCheckout } from "@/modules/mod-checkout/application/lastCheckoutDocument";
 
 /** Body of `POST /checkout`: the server computes lines and amounts (contratos-integracion §2.8). */
 export type CrearCheckoutInput = {
@@ -73,6 +74,11 @@ export type DireccionGuardadaDTO = {
 export interface CheckoutPort {
   /** SPEC-12: Lista las direcciones guardadas del cliente para prellenar el checkout. */
   listarDireccionesGuardadas?(): Promise<DireccionGuardadaDTO[]>;
+  /**
+   * SPEC-12 / RN-CHK-02: documento de la última compra completada del titular.
+   * `null` si no hay ninguna (`404 SIN_COMPRA_COMPLETADA`).
+   */
+  obtenerUltimoDocumento?(): Promise<UltimoDocumentoCheckout | null>;
   /** SPEC-14: Inicia sesión de checkout en backend con vigencia de 15 min. */
   iniciarCheckout(input: CrearCheckoutInput, idempotencyKey?: string): Promise<CheckoutSesionData>;
   /** SPEC-14: Consulta estado del checkout e intentos restantes. */
