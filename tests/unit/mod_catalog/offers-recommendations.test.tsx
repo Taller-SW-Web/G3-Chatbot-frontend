@@ -129,6 +129,25 @@ describe("recommendation and cross-sell presentation", () => {
     fireEvent.click(screen.getByRole("button", { name: "No gracias" }));
     expect(action).toHaveBeenCalledWith({ id: "SILENCIAR_COMPLEMENTOS", etiqueta: "No gracias", payload: {} });
   });
+  it("muestra los complementos plegados, con título y contador, sin cortar tarjetas (#299)", () => {
+    bubble([{ tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "cross_sell", titulo: "¿Te interesa complementarlo?", productos: [1, 2, 3].map((n) => ({ ...item, product_id: `fixture-${n}`, name: `Complemento ${n}` })) } }], vi.fn());
+    const seccion = screen.getByTestId("complementos") as HTMLDetailsElement;
+    expect(seccion.tagName).toBe("DETAILS");
+    expect(seccion.open).toBe(false);
+    const resumen = seccion.querySelector("summary")!;
+    expect(resumen.textContent).toContain("¿Te interesa complementarlo?");
+    expect(resumen.textContent).toContain("3 productos");
+    seccion.open = true;
+    expect(seccion.open).toBe(true);
+    const grupo = screen.getByRole("group", { name: "¿Te interesa complementarlo?" });
+    expect(grupo.className).not.toContain("overflow-x-auto");
+    expect(grupo.className).toContain("auto-fit");
+  });
+  it("no pliega los carruseles de búsqueda ni el de complementos vacío", () => {
+    bubble([{ tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "ofertas", titulo: "Ofertas", productos: [item] } }, { tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "cross_sell", titulo: "Complementos", productos: [] } }], vi.fn());
+    expect(screen.queryByTestId("complementos")).toBeNull();
+    expect(screen.getByText("Ofertas")).toBeTruthy();
+  });
   it("preserves accumulated clarification payload and handles repeated action ids", () => {
     const action = vi.fn();
     bubble([{ tipo: "ACCIONES_RAPIDAS", pregunta: "¿Dónde corres?", acciones: [null, { id: "RECOMENDAR_PRODUCTOS", etiqueta: "Asfalto", payload: { actividad: "running", nivel: "principiante", superficie: "asfalto" } }, { id: "RECOMENDAR_PRODUCTOS", etiqueta: "Tierra", payload: { actividad: "running", superficie: "tierra" } }] }], action);

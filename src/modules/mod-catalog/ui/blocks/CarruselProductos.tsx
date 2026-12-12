@@ -42,14 +42,13 @@ export function CarruselProductos({
   const mostrarContador = typeof total === "number" && Number.isInteger(total) && total >= visibles.length;
   const paginaSiguiente = siguiente?.pagina;
   const verMas = siguiente !== null && typeof paginaSiguiente === "number" && Number.isInteger(paginaSiguiente) && paginaSiguiente >= 2 && onSiguiente !== undefined;
-  return (
-    <div className="self-start w-full rounded-md bg-white border border-border-default p-2 flex flex-col gap-2 wf-card">
-      {titulo && <p className="px-1 text-[14px] font-semibold text-text-primary">{sanitize(titulo)}</p>}
+  const contenido = (
+    <>
       {partial && <p role="status" className="px-1 text-[13px] text-text-secondary">Mostramos parte de los resultados. No pudimos consultar todos los datos ahora.</p>}
       {productos.length === 0 && !partial && <p role="status" className="text-[13px] text-text-secondary">No hay productos para mostrar.</p>}
-      <div role="group" aria-label={titulo || "Productos"} className={crossSell ? "flex gap-2 overflow-x-auto pb-1" : "grid grid-cols-2 gap-2"}>
+      <div role="group" aria-label={titulo || "Productos"} className={crossSell ? "grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2" : "grid grid-cols-2 gap-2"}>
         {visibles.map((p) => (
-          <div key={p.product_id} className={`relative min-w-0 rounded-md p-1.5 bg-white border border-border-default ${crossSell ? "w-40 shrink-0" : ""}`}>
+          <div key={p.product_id} className="relative min-w-0 rounded-md p-1.5 bg-white border border-border-default">
             {/* Una sola parada de tabulación para el detalle: imagen + textos. */}
             <button aria-label={`Ver detalle de ${sanitize(p.name)}`} onClick={() => onDetalle(p)} className="w-full text-left flex flex-col gap-1">
               <ProductImage
@@ -88,6 +87,30 @@ export function CarruselProductos({
           )}
         </div>
       )}
+    </>
+  );
+  const marco = "self-start w-full rounded-md bg-white border border-border-default p-2 flex flex-col gap-2 wf-card";
+  if (crossSell && visibles.length > 0) {
+    // Complementos plegables y cerrados por defecto (#299): no tapan la
+    // confirmación del carrito. <details> abre y cierra con Enter/Espacio.
+    const cantidad = visibles.length === 1 ? "1 producto" : `${visibles.length} productos`;
+    return (
+      <details data-testid="complementos" className={`${marco} group`}>
+        <summary className="min-h-11 px-1 flex items-center justify-between gap-2 cursor-pointer list-none text-[14px] font-semibold text-text-primary [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 break-words">{sanitize(titulo || "¿Te interesa complementarlo?")}</span>
+          <span className="shrink-0 flex items-center gap-1 text-[12px] font-normal text-text-secondary">
+            {cantidad}
+            <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180">▾</span>
+          </span>
+        </summary>
+        {contenido}
+      </details>
+    );
+  }
+  return (
+    <div className={marco}>
+      {titulo && <p className="px-1 text-[14px] font-semibold text-text-primary">{sanitize(titulo)}</p>}
+      {contenido}
     </div>
   );
 }

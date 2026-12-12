@@ -70,6 +70,9 @@ test("fixture cross-sell forwards silence once, locks pending controls and reloa
   });
   await page.goto(`/chat/${conversationId}`);
   await expect(page.getByText("Campaña de prueba")).toBeVisible();
+  // Complementos plegados por defecto (#299): se abren desde el resumen.
+  await expect(page.getByText("Complemento 1", { exact: true })).toBeHidden();
+  await page.getByText("Completa tu equipo").click();
   await expect(page.getByText("Complemento 1", { exact: true })).toBeVisible();
   await expect(page.getByText("Complemento 4", { exact: true })).toBeHidden();
   await expect(page.getByText("Para correr en asfalto")).toHaveCount(3);
