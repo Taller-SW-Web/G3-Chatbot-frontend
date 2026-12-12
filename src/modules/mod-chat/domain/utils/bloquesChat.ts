@@ -11,6 +11,7 @@ import type {
   DatosCarritoBloque,
 } from "@/modules/mod-chat/domain/entities/Bloque";
 import {
+  canAddWithAvailability,
   mapCarouselItem,
   mapProductDetail,
   isProductRow,
@@ -24,6 +25,8 @@ export type AccionDirecta = {
   id: string;
   etiqueta: string;
   payload: Record<string, unknown>;
+  /** Where the add came from; lets the chat avoid overlaying the wrong block (#296). */
+  origen?: "carrusel" | "detalle";
   /** Card shown while the detail loads; UI only, never part of the payload (#295). */
   vistaPrevia?: CatalogCardItem;
 };
@@ -166,7 +169,27 @@ export function accionAgregarDeTarjeta(p: CatalogCardItem): AccionDirecta {
     id: "AGREGAR_AL_CARRITO",
     etiqueta: "Agregar",
     payload: p.sku ? { sku: p.sku, product_id: p.product_id } : { product_id: p.product_id },
+    origen: "carrusel",
   };
+}
+
+/**
+ * "Agregar al carrito" desde la ficha del chat (#296). Sin variante elegida, el backend
+ * responde con SELECTOR_VARIANTE (SPEC-09); un producto sin variantes va con su SKU.
+ */
+export function accionAgregarDesdeDetalle(p: CatalogDetail): AccionDirecta {
+  return {
+    id: "AGREGAR_AL_CARRITO",
+    etiqueta: "Agregar al carrito",
+    payload: !p.hasVariants && p.singleSku ? { sku: p.singleSku, product_id: p.product_id } : { product_id: p.product_id },
+    origen: "detalle",
+  };
+}
+
+/** La ficha ofrece comprar solo con precio, datos completos y stock que permita agregar. */
+export function puedeComprarDesdeDetalle(p: CatalogDetail): boolean {
+  return Boolean(p.product_id.trim()) && p.price !== null && !p.missingData?.length &&
+    canAddWithAvailability(p.availability) && (p.hasVariants || Boolean(p.singleSku?.trim()));
 }
 
 export function accionVerDetalle(p: CatalogCardItem): AccionDirecta {

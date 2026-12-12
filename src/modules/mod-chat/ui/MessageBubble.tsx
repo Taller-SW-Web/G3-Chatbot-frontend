@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Bloque,
   BloqueCarritoResumen,
@@ -23,6 +23,7 @@ import type {
 } from "@/modules/mod-chat/domain/entities/Bloque";
 import {
   accionAgregarDeTarjeta,
+  accionAgregarDesdeDetalle,
   accionVerDetalle,
   datosDeCarrito,
   detalleDeBloque,
@@ -31,10 +32,12 @@ import {
   productosDeCarrusel,
   carouselMetadata,
   parseQuickActions,
+  puedeComprarDesdeDetalle,
   sinPromocionesVaciasConOfertas,
 } from "@/modules/mod-chat/domain/utils/bloquesChat";
 import { sanitize } from "@/shared/security/sanitize";
 import { parsePromotions } from "@/modules/mod-catalog/public";
+import type { CatalogDetail } from "@/modules/mod-catalog/public";
 import { ListaPromociones } from "@/modules/mod-catalog/public";
 import { AccionesRapidas } from "@/modules/mod-chat/ui/blocks/AccionesRapidas";
 import { AvisoDegradado } from "@/modules/mod-chat/ui/blocks/AvisoDegradado";
@@ -104,6 +107,69 @@ function esBloqueError(b: Bloque): b is BloqueError {
 }
 
 /**
+ * CTA "AGREGAR AL CARRITO" de la ficha del chat (#296). Lleva su propio ciclo
+ * pendiente/confirmado para que una ficha histórica no muestre "Agregando…"
+ * durante turnos ajenos y para no tapar el carrusel de complementos.
+ */
+function CtaAgregarDesdeDetalle({
+  detalle,
+  onAccion,
+  actionsBusy,
+  actionFailed,
+}: {
+  detalle: CatalogDetail;
+  onAccion?: (accion: AccionRapidaChat) => void;
+  actionsBusy: boolean;
+  actionFailed: boolean;
+}) {
+  const [enCurso, setEnCurso] = useState(false);
+  const [agregado, setAgregado] = useState(false);
+  const estadoRef = useRef<HTMLSpanElement>(null);
+  const [antesBusy, setAntesBusy] = useState(actionsBusy);
+  if (actionsBusy !== antesBusy) {
+    setAntesBusy(actionsBusy);
+    if (antesBusy && !actionsBusy && enCurso) {
+      setEnCurso(false);
+      if (!actionFailed) setAgregado(true);
+    }
+  }
+  useEffect(() => {
+    if (agregado) estadoRef.current?.focus();
+  }, [agregado]);
+  const pendiente = enCurso && actionsBusy;
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="btn-agregar-detalle"
+        disabled={!onAccion || actionsBusy || agregado}
+        aria-busy={pendiente}
+        onClick={() => {
+          if (!onAccion || actionsBusy || agregado) return;
+          setEnCurso(true);
+          onAccion(accionAgregarDesdeDetalle(detalle));
+        }}
+        className={`mt-3 w-full wf-btn py-3 text-sm font-bold tracking-wide disabled:opacity-40 disabled:cursor-not-allowed ${
+          agregado ? "bg-success-background text-success-strong" : "bg-action-primary text-surface-ink"
+        }`}
+      >
+        {pendiente ? "AGREGANDO…" : agregado ? "✓ AGREGADO AL CARRITO" : "AGREGAR AL CARRITO"}
+      </button>
+      <span
+        ref={estadoRef}
+        role="status"
+        aria-live="polite"
+        tabIndex={-1}
+        data-testid="detalle-cta-estado"
+        className="sr-only"
+      >
+        {pendiente ? "Agregando al carrito" : agregado ? "Agregado al carrito" : ""}
+      </span>
+    </>
+  );
+}
+
+/**
  * Renderiza un bloque por tipo con los componentes existentes. Las acciones de los
  * bloques (agregar, ver detalle, elegir variante) salen por `onQuickAction`; el reenvío del
  * correo de confirmación llama al BFF desde el propio bloque. Los tipos sin forma definida en
@@ -155,6 +221,15 @@ export function renderBloque(
       return (
         <div key={clave} data-testid="bloque-detalle-producto" className="mt-2">
           <DetalleProducto p={detalle} />
+          {/* CTA de la ficha (SPEC-09 Req. 3, #296): va antes de los complementos. */}
+          {puedeComprarDesdeDetalle(detalle) && (
+            <CtaAgregarDesdeDetalle
+              detalle={detalle}
+              onAccion={onQuickAction}
+              actionsBusy={actionsBusy}
+              actionFailed={actionFailed}
+            />
+          )}
         </div>
       );
     }
