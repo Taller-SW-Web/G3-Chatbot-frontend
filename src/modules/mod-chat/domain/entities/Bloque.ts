@@ -69,6 +69,8 @@ export type BloqueSelectorVariante = BloqueBase & {
     image?: string | null;
     faltantes: string[];
     seleccion?: Record<string, string>;
+    /** Unidades que pidió el cliente; el agregado final las conserva (#382). */
+    cantidad?: number;
   };
 };
 
