@@ -300,4 +300,35 @@ describe("chat blocks with the backend contract", () => {
     expect(screen.queryByTestId("bloque-lista-pedidos")).toBeNull();
     expect(container.querySelectorAll("[data-testid^='bloque-']").length).toBe(1);
   });
+  describe("ofertas sin campañas (#298)", () => {
+    const vacia = { tipo: "LISTA_PROMOCIONES", datos: { promociones: [] } } as unknown as Bloque;
+
+    it("oculta 'No hay promociones vigentes' cuando el mensaje trae productos en oferta", () => {
+      bubble([vacia, CARRUSEL], vi.fn());
+      expect(screen.queryByText(/No hay promociones vigentes/)).toBeNull();
+      expect(screen.queryByTestId("lista-promociones")).toBeNull();
+      expect(screen.getByText("Nike Revolution 7")).toBeTruthy();
+    });
+
+    it("mantiene el estado vacío cuando no hay campañas ni productos", () => {
+      const sinProductos = { tipo: "CARRUSEL_PRODUCTOS", datos: { productos: [] } } as unknown as Bloque;
+      bubble([vacia, sinProductos], vi.fn());
+      expect(screen.getByText(/No hay promociones vigentes/)).toBeTruthy();
+    });
+
+    it("conserva el aviso de promociones no consultadas aunque haya productos", () => {
+      const caida = { tipo: "LISTA_PROMOCIONES", datos: { promociones: [], unavailable: true } } as unknown as Bloque;
+      bubble([caida, CARRUSEL], vi.fn());
+      expect(screen.getByText(/No pudimos consultar las promociones/)).toBeTruthy();
+    });
+
+    it("muestra las campañas vigentes junto a los productos", () => {
+      const conCampana = {
+        tipo: "LISTA_PROMOCIONES",
+        datos: { promociones: [{ promotion_id: "p1", name: "Cyber Running", valid_from: "2026-12-01T05:00:00Z", valid_until: null }] },
+      } as unknown as Bloque;
+      bubble([conCampana, CARRUSEL], vi.fn());
+      expect(screen.getByText("Cyber Running")).toBeTruthy();
+    });
+  });
 });

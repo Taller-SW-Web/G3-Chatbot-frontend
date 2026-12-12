@@ -31,6 +31,7 @@ import {
   productosDeCarrusel,
   carouselMetadata,
   parseQuickActions,
+  sinPromocionesVaciasConOfertas,
 } from "@/modules/mod-chat/domain/utils/bloquesChat";
 import { sanitize } from "@/shared/security/sanitize";
 import { parsePromotions } from "@/modules/mod-catalog/public";
@@ -441,7 +442,7 @@ export function MessageBubble({
         {degradado && <AvisoDegradado motivo={motivoDegradado} />}
         {texto && <TextoMarkdown texto={sanitize(texto)} />}
         {adjuntos.length > 0 && <MessageAttachments adjuntos={adjuntos} />}
-        {bloques.map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy, actionFailed, agregandoCarrito))}
+        {sinPromocionesVaciasConOfertas(bloques).map((bloque, i) => renderBloque(bloque, i, onQuickAction, actionsBusy, actionFailed, agregandoCarrito))}
       </div>
       {streaming && (
         <span data-testid="typing-indicator" role="status" className="inline-flex items-center gap-1 ml-1.5 align-middle">
