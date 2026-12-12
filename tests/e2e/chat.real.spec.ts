@@ -12,6 +12,10 @@ const MOVIL = { width: 390, height: 844 };
 
 test.use({ viewport: MOVIL });
 
+// El turno real incluye la llamada al LLM y, en el detalle, la consulta a G6:
+// 30 s (el default de Playwright) no alcanzan cuando el proveedor responde lento.
+test.setTimeout(120_000);
+
 test.beforeEach(() => {
   test.skip(!process.env.E2E_REAL, "Requiere el LLM real: corre en el workflow nocturno");
 });
@@ -40,9 +44,9 @@ test.describe("Hito 3 — chat con LLM real", () => {
   // E2E-06 · CP-H3-09-01 y CP-H3-09-10 (SPEC-09 Req. 1 y 3)
   test("E2E-06 una búsqueda en el chat muestra el carrusel y el detalle del producto", async ({ page }) => {
     await page.goto("/");
-    // Consulta con un producto real del catálogo G6: "adidas" devuelve tarjetas;
-    // "zapatillas" no devuelve resultados con los datos actuales del catálogo.
-    await page.getByPlaceholder("Pregunta por zapatillas, tallas, pedidos…").fill("adidas");
+    // Consulta explícita: con solo "adidas" el LLM a veces pide aclaración en vez
+    // de buscar (regresión de #157), así que se envía una intención de búsqueda.
+    await page.getByPlaceholder("Pregunta por zapatillas, tallas, pedidos…").fill("busca zapatillas adidas");
     await page.getByLabel("Enviar").click();
 
     // El carrusel es el criterio: tarjeta con nombre y precio vigente.
@@ -58,7 +62,9 @@ test.describe("Hito 3 — chat con LLM real", () => {
   // E2E-07 · CP-H3-09-08 y CP-H3-11-09 (SPEC-09 Req. 2, SPEC-11 Req. 3)
   test("E2E-07 agregar un producto desde la tarjeta lo muestra en el carrito", async ({ page }) => {
     await page.goto("/");
-    await page.getByPlaceholder("Pregunta por zapatillas, tallas, pedidos…").fill("adidas");
+    // Producto de SKU único del catálogo G6: el "Agregar" de la tarjeta no pide
+    // variante, que es justo lo que cubre este caso (CP-H3-09-08).
+    await page.getByPlaceholder("Pregunta por zapatillas, tallas, pedidos…").fill("busca el balon Adidas Messi Club");
     await page.getByLabel("Enviar").click();
 
     // Acotado al carrusel: fuera de él vive "Agregar imagen (próximamente)".
