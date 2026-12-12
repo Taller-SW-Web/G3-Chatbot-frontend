@@ -216,11 +216,19 @@ describe("chat blocks with the backend contract", () => {
     fireEvent.click(screen.getByRole("button", { name: "negro" }));
     expect(onAction).toHaveBeenCalledTimes(1);
     rerender(view(true));
-    expect(screen.getByText("Añadiendo…")).toBeTruthy();
+    expect(screen.getByTestId("selector-agregando").textContent).toContain("Agregando al carrito…");
+    expect(screen.queryByTestId("selector-agregado")).toBeNull();
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
     // Success: the selector stays locked so the product cannot be added twice.
     rerender(view(false));
+    expect(screen.queryByTestId("selector-agregando")).toBeNull();
+    expect(screen.getByTestId("selector-agregado").textContent).toContain("Agregado al carrito");
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
+    // A later chat turn must not turn the confirmation back into a fake spinner.
+    rerender(view(true));
+    expect(screen.queryByTestId("selector-agregando")).toBeNull();
+    expect(screen.getByTestId("selector-agregado").textContent).toContain("Agregado al carrito");
+    rerender(view(false));
     fireEvent.click(screen.getByRole("button", { name: "negro" }));
     expect(onAction).toHaveBeenCalledTimes(1);
   });
@@ -235,6 +243,7 @@ describe("chat blocks with the backend contract", () => {
     fireEvent.click(await screen.findByRole("button", { name: "negro" }));
     rerender(view(true));
     rerender(view(false, true));
+    expect(screen.queryByTestId("selector-agregado")).toBeNull();
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "negro" }));
     expect(onAction).toHaveBeenCalledTimes(2);
@@ -258,8 +267,8 @@ describe("chat blocks with the backend contract", () => {
     const blocks = screen.getAllByTestId("bloque-selector-variante");
     fireEvent.click(within(blocks[0]).getByRole("button", { name: "negro" }));
     rerender(view(true));
-    expect(within(blocks[0]).getByText("Añadiendo…")).toBeTruthy();
-    expect(within(blocks[1]).queryByText("Añadiendo…")).toBeNull();
+    expect(within(blocks[0]).getByText("Agregando al carrito…")).toBeTruthy();
+    expect(within(blocks[1]).queryByText("Agregando al carrito…")).toBeNull();
   });
 
   it("does not render an image if neither payload nor detail supplies one", async () => {
