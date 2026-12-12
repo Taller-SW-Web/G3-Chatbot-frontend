@@ -106,12 +106,16 @@ export function ModalShell({
         aria-label={title}
         className="relative pop-in w-full max-w-[320px] bg-white rounded-lg shadow-xl p-4 flex flex-col gap-3 max-h-[85%] overflow-y-auto no-scrollbar outline-none"
       >
-        <div className="flex items-center justify-between">
-          <p className="font-heading text-[15px] uppercase">{title}</p>
+        {/* Encabezado fijo (#295): al desplazar el detalle, «Cerrar» no se sale del borde. */}
+        <div
+          data-testid="modal-encabezado"
+          className="sticky top-0 z-10 -mx-4 -mt-4 px-4 pt-4 pb-2 bg-white flex items-center justify-between gap-2"
+        >
+          <p className="min-w-0 font-heading text-[15px] uppercase">{title}</p>
           <button
             aria-label="Cerrar detalle"
             onClick={onClose}
-            className="w-10 h-10 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse"
+            className="w-10 h-10 shrink-0 wf-btn flex items-center justify-center bg-surface-ink-soft text-text-inverse border border-border-inverse"
           >
             <XIcon size={20} />
           </button>
