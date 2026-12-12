@@ -2,7 +2,7 @@
 
 import { useId } from "react";
 import { CartDiscounts } from "@/modules/mod-cart/ui/CartDiscounts";
-import { PriceTag } from "@/modules/mod-catalog/public";
+import { PriceTag, ProductImage } from "@/modules/mod-catalog/public";
 import { parseAmount } from "@/modules/mod-catalog/public";
 import { sanitize } from "@/shared/security/sanitize";
 import type { DatosCarritoBloque } from "@/modules/mod-cart/domain/entities/DatosCarritoBloque";
@@ -61,16 +61,19 @@ export function BloqueCarrito({
         const totalLinea = precioFinal === null ? null : precioFinal * l.cantidad;
         const regularLinea = precioRegular === null ? null : precioRegular * l.cantidad;
         return (
-          <div key={l.item_id} className="flex justify-between text-[13px] gap-2">
-            <span className="truncate min-w-0">
-              {sanitize(l.nombre)} · {l.cantidad}
-              {!l.disponible && (
-                <span data-testid="linea-no-disponible" className="ml-1 text-error-default">
-                  — {l.nota?.toLowerCase().includes("agotad") ? "Agotado" : "Ya no disponible"}
-                </span>
-              )}
-            </span>
-            <span className="font-semibold shrink-0 text-right">
+          // Miniatura, nombre completo, variante y cantidad, como en /carrito (#297).
+          <div key={l.item_id} data-testid="linea-carrito-chat" className="flex gap-2 text-[13px]">
+            <ProductImage src={l.imagen} alt={l.nombre} className="h-12 w-12 shrink-0" emojiClassName="text-[20px]" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold leading-tight break-words line-clamp-2">{sanitize(l.nombre)}</p>
+              <p className="text-[12px] text-text-secondary">
+                {l.variante ? `${sanitize(l.variante)} · ` : ""}Cantidad: {l.cantidad}
+                {!l.disponible && (
+                  <span data-testid="linea-no-disponible" className="ml-1 text-error-default">
+                    — {l.nota?.toLowerCase().includes("agotad") ? "Agotado" : "Ya no disponible"}
+                  </span>
+                )}
+              </p>
               <PriceTag
                 price={totalLinea}
                 regularPrice={esOferta ? regularLinea : undefined}
@@ -78,7 +81,7 @@ export function BloqueCarrito({
                 savingsPct={esOferta ? ahorroPct ?? undefined : undefined}
                 offerValidUntil={esOferta ? l.oferta_hasta ?? undefined : undefined}
               />
-            </span>
+            </div>
           </div>
         );
       })}
