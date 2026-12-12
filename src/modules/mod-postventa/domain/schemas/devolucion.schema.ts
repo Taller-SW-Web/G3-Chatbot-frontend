@@ -21,6 +21,23 @@ export const DEVOLUCION_MOTIVOS = [
   { value: "OTRO", label: "Otro" },
 ] as const;
 
+/** Motivos que devuelve G5 en el detalle (el canal envía otros códigos y G5 los normaliza). */
+const MOTIVOS_G5_DEVOLUCION: Record<string, string> = {
+  PRODUCTO_DEFECTUOSO: "Producto defectuoso",
+  PRODUCTO_INCORRECTO: "Producto incorrecto",
+  OTRO: "Otro motivo",
+};
+
+/** Código de G5 -> etiqueta visible; un código nuevo se muestra tal cual. */
+export function etiquetaMotivoDevolucion(value: string): string {
+  const code = value.trim().toUpperCase();
+  return (
+    MOTIVOS_G5_DEVOLUCION[code] ??
+    DEVOLUCION_MOTIVOS.find((m) => m.value === code)?.label ??
+    value
+  );
+}
+
 export type DevolucionVariante = {
   sku: string;
   label: string;

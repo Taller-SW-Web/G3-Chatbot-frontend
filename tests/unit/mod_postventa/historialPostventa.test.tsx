@@ -248,7 +248,31 @@ describe("HistorialPostventa y bloques", () => {
     render(<ListaDevoluciones devoluciones={devoluciones} />);
 
     expect(screen.getByText(/DEV-1/)).toBeDefined();
+    expect(screen.getByText("Talla incorrecta")).toBeDefined();
+    expect(screen.queryByText("TALLA_INCORRECTA")).toBeNull();
     expect(screen.queryByRole("button", { name: "VER SOLICITUD" })).toBeNull();
+  });
+
+  it("ListaDevoluciones traduce los motivos que devuelve G5", () => {
+    const base = {
+      pedidoId: "PED-1",
+      tipo: "CAMBIO",
+      estado: "SOLICITADA",
+      estadoEtiqueta: "Solicitada",
+      fecha: "2026-11-20",
+    };
+    render(
+      <ListaDevoluciones
+        devoluciones={[
+          { ...base, devolucionId: "DEV-1", motivo: "OTRO" },
+          { ...base, devolucionId: "DEV-2", motivo: "PRODUCTO_DEFECTUOSO" },
+        ]}
+      />
+    );
+
+    expect(screen.getByText("Otro motivo")).toBeDefined();
+    expect(screen.getByText("Producto defectuoso")).toBeDefined();
+    expect(screen.queryByText("OTRO")).toBeNull();
   });
 
   it("ListaDevoluciones renderiza botón cuando onSeleccionar está presente y lo activa", () => {

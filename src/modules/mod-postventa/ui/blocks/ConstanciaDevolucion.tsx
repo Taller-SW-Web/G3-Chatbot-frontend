@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { RefreshIcon, CheckIcon } from "@/shared/ui/icons";
+import { etiquetaMotivoDevolucion } from "@/modules/mod-postventa/domain/schemas/devolucion.schema";
 import type {
   ConstanciaDevolucionDatos,
   EstadoDevolucionDatos,
@@ -34,7 +35,7 @@ function ResumenDevolucion({ datos }: { datos: EstadoDevolucionDatos | Constanci
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Pedido</span><span>{datos.pedidoId}</span></div>
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Fecha</span><span>{datos.fecha}</span></div>
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Tipo</span><span>{datos.tipo}</span></div>
-      <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{datos.motivo}</span></div>
+      <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{etiquetaMotivoDevolucion(datos.motivo)}</span></div>
       {datos.estadoReembolso && <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Reembolso</span><span>{datos.estadoReembolso}</span></div>}
     </>
   );
