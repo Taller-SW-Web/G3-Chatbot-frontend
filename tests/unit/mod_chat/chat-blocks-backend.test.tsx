@@ -41,6 +41,15 @@ const CARRUSEL = {
   datos: { productos: [PRODUCTO] },
 } as unknown as Bloque;
 
+const CARRUSEL_OFERTAS = {
+  id: "ofertas-1",
+  tipo: "CARRUSEL_PRODUCTOS",
+  datos: {
+    variant: "ofertas",
+    productos: [{ ...PRODUCTO, regular_price: "349.90", offer_price: "279.90", savings_pct: 20 }],
+  },
+} as unknown as Bloque;
+
 function bubble(bloques: Bloque[], onQuickAction?: (a: unknown) => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -349,10 +358,16 @@ describe("chat blocks with the backend contract", () => {
     const vacia = { tipo: "LISTA_PROMOCIONES", datos: { promociones: [] } } as unknown as Bloque;
 
     it("oculta 'No hay promociones vigentes' cuando el mensaje trae productos en oferta", () => {
-      bubble([vacia, CARRUSEL], vi.fn());
+      bubble([vacia, CARRUSEL_OFERTAS], vi.fn());
       expect(screen.queryByText(/No hay promociones vigentes/)).toBeNull();
       expect(screen.queryByTestId("lista-promociones")).toBeNull();
       expect(screen.getByText("Nike Revolution 7")).toBeTruthy();
+      expect(screen.getByText(/20% de ahorro/)).toBeTruthy();
+    });
+
+    it("mantiene el aviso si el carrusel no es de ofertas", () => {
+      bubble([vacia, CARRUSEL], vi.fn());
+      expect(screen.getByText(/No hay promociones vigentes/)).toBeTruthy();
     });
 
     it("mantiene el estado vacío cuando no hay campañas ni productos", () => {
