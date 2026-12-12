@@ -52,7 +52,7 @@ describe("productos sin variantes con el contrato real de G6", () => {
       (screen.getByTestId("complementos") as HTMLDetailsElement).open = true;
     }
     fireEvent.click(screen.getByRole("button", { name: "Agregar adidas Messi Club" }));
-    expect(onAction).toHaveBeenCalledWith({ id: "AGREGAR_AL_CARRITO", etiqueta: "Agregar", payload: { sku: messiClub.single_sku, product_id: messiClub.product_id } });
+    expect(onAction).toHaveBeenCalledWith({ id: "AGREGAR_AL_CARRITO", etiqueta: "Agregar", origen: "carrusel", payload: { sku: messiClub.single_sku, product_id: messiClub.product_id } });
   });
 
   it("el modal agrega sin selectores ni consultas de una variante inventada", () => {
