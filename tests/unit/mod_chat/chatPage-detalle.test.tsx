@@ -276,6 +276,42 @@ it("mantiene el detalle abierto si AGREGAR_AL_CARRITO responde un bloque ERROR",
   expect(screen.getByRole("dialog")).toBeTruthy();
 });
 
+it("no confirma el agregado del selector si la acción REST devuelve ERROR", async () => {
+  h.chatState.mensajes = [
+    {
+      id: "bot-selector",
+      conversacionId: "fixture",
+      rol: "bot",
+      texto: "",
+      creadoEn: "2026-12-10T00:00:00Z",
+      bloques: [
+        {
+          id: "selector-1",
+          tipo: "SELECTOR_VARIANTE",
+          datos: { product_id: "prod-001", faltantes: ["talla", "color"] },
+        } as unknown as Bloque,
+      ],
+    },
+  ];
+  h.execute.mockResolvedValue({
+    texto: "",
+    bloques: [
+      { id: "error-add", tipo: "ERROR", code: "STOCK_INSUFICIENTE", mensaje: "Sin stock" },
+    ] as Bloque[],
+  });
+  abrirChat();
+
+  fireEvent.click(await screen.findByRole("button", { name: "42" }));
+  fireEvent.click(screen.getByRole("button", { name: "negro" }));
+
+  expect(await screen.findByTestId("error-accion")).toBeTruthy();
+  expect(screen.queryByTestId("selector-agregado")).toBeNull();
+  // The failed attempt re-enables the selector instead of locking it forever.
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(false)
+  );
+});
+
 it("avisa y deja el detalle abierto si el chat está ocupado al agregar", async () => {
   const vista = abrirChat();
   await abrirDetalle();

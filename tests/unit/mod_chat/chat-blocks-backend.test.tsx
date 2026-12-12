@@ -184,6 +184,11 @@ describe("chat blocks with the backend contract", () => {
     expect(screen.queryByTestId("selector-agregando")).toBeNull();
     expect(screen.getByTestId("selector-agregado").textContent).toContain("Agregado al carrito");
     expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(true);
+    // A later chat turn must not turn the confirmation back into a fake spinner.
+    rerender(view(true));
+    expect(screen.queryByTestId("selector-agregando")).toBeNull();
+    expect(screen.getByTestId("selector-agregado").textContent).toContain("Agregado al carrito");
+    rerender(view(false));
     fireEvent.click(screen.getByRole("button", { name: "negro" }));
     expect(onAction).toHaveBeenCalledTimes(1);
   });
