@@ -215,3 +215,39 @@ describe("BloqueCarrito: precio por línea (#271)", () => {
     expect(within(fila).getByText("S/ 120.00")).toBeTruthy();
   });
 });
+
+describe("BloqueCarrito: líneas legibles en el chat (#297)", () => {
+  afterEach(cleanup);
+
+  const linea = (n: number, extra: Partial<DatosCarritoBloque["lineas"][number]> = {}) => ({
+    item_id: `item-${n}`,
+    nombre: `Adidas Runfalcon 3.0 edición ${n} con nombre largo`,
+    cantidad: n,
+    precio: 249.9,
+    disponible: true,
+    ...extra,
+  });
+
+  it("muestra miniatura, nombre completo, variante y cantidad en cada línea", () => {
+    const datos: DatosCarritoBloque = {
+      lineas: [
+        linea(1, { imagen: "https://cdn.example.com/runfalcon.jpg", variante: "38 / Gris" }),
+        linea(2, { imagen: null }),
+      ],
+      subtotal: 749.7,
+      total: 749.7,
+      promociones_ok: true,
+    };
+    render(<BloqueCarrito datos={datos} onPagar={vi.fn()} onVerCarrito={vi.fn()} />);
+
+    const [primera, segunda] = screen.getAllByTestId("linea-carrito-chat");
+    expect(within(primera).getByRole("img", { name: "Adidas Runfalcon 3.0 edición 1 con nombre largo" })
+      .getAttribute("src")).toBe("https://cdn.example.com/runfalcon.jpg");
+    expect(within(primera).getByText("Adidas Runfalcon 3.0 edición 1 con nombre largo").className)
+      .not.toContain("truncate");
+    expect(within(primera).getByText("38 / Gris · Cantidad: 1")).toBeTruthy();
+    // Sin imagen: placeholder, sin <img> roto; la cantidad se ve igual.
+    expect(within(segunda).queryByRole("img", { name: /edición 2/ })?.tagName).not.toBe("IMG");
+    expect(within(segunda).getByText("Cantidad: 2")).toBeTruthy();
+  });
+});
