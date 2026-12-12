@@ -279,7 +279,9 @@ export function CheckoutPage() {
         setErrorPago(
           data?.motivo === "SEGURIDAD_NO_DISPONIBLE"
             ? "No pudimos confirmar tu contacto ahora. Inténtalo de nuevo en unos minutos."
-            : "No pudimos confirmar tu correo. Revisa tu cuenta o inténtalo de nuevo."
+            : data?.motivo === "SIN_TELEFONO_ENTREGA"
+              ? "Para entregar a domicilio necesitamos un teléfono en tu cuenta. Agrégalo en Mi cuenta y vuelve a intentar."
+              : "No pudimos confirmar tu correo. Revisa tu cuenta o inténtalo de nuevo."
         );
       } else if (status === 403 && data?.code === "CELULAR_NO_VERIFICADO") {
         // SPEC-04: se ofrece la verificación en ese momento y se recuerda la acción pendiente.

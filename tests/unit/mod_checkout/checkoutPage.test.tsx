@@ -754,6 +754,30 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
     expect(screen.queryByTestId("checkout-otp-celular")).toBeNull();
   });
 
+  it("ante 403 CONTACTO_NO_VERIFICADO sin teléfono pide agregarlo en Mi cuenta", async () => {
+    mockApi.iniciarCheckout.mockRejectedValueOnce({
+      response: {
+        status: 403,
+        data: { code: "CONTACTO_NO_VERIFICADO", motivo: "SIN_TELEFONO_ENTREGA" },
+      },
+    });
+
+    renderCheckout();
+    llenarDireccionValida();
+    const btn = screen.getByRole("button", { name: /Continuar al pago/i });
+    await waitFor(() => expect(btn.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(btn);
+
+    expect(
+      await screen.findByText(
+        "Para entregar a domicilio necesitamos un teléfono en tu cuenta. Agrégalo en Mi cuenta y vuelve a intentar."
+      )
+    ).toBeDefined();
+    expect(screen.queryByTestId("checkout-otp-celular")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "IR A MI CUENTA" }));
+    expect(navMock.push).toHaveBeenCalledWith("/cuenta");
+  });
+
   it("resetea el aviso de contacto al reintentar y avanza al paso 2", async () => {
     mockApi.iniciarCheckout.mockRejectedValueOnce({
       response: { status: 403, data: { code: "CONTACTO_NO_VERIFICADO" } },
