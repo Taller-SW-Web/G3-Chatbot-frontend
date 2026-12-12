@@ -17,7 +17,10 @@ const MOTIVOS: Record<string, string> = {
 /** Mensaje accionable del cupón (SPEC-13), ramificando por `code` y `motivo`. */
 export function mensajeCupon(error: unknown): string {
   const code = problemCode(error);
-  if (code === "CUPON_INVALIDO") {
+  if (code === "CUPON_INVALIDO" || code?.startsWith("CUPON_")) {
+    // El backend envía un `detail` pensado para el cliente (SPEC-13): manda sobre el texto genérico.
+    const detail = problemField(error, "detail")?.trim();
+    if (detail) return detail;
     const motivo = problemField(error, "motivo");
     return (motivo && MOTIVOS[motivo]) || "El cupón no es válido.";
   }

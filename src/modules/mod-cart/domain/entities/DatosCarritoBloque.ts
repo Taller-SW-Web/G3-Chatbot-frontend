@@ -26,7 +26,7 @@ export type LineaCarritoBloque = {
 export type DatosCarritoBloque = {
   lineas: LineaCarritoBloque[];
   subtotal: number;
-  descuentos?: { nombre: string; monto: number }[];
+  descuentos?: { nombre: string; monto: number; tipo?: "PROMOCION" | "CUPON" }[];
   costoEnvio?: number | null;
   envio?: string | null;
   total?: number;

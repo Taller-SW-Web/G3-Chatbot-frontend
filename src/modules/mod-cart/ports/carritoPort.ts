@@ -24,11 +24,18 @@ export type LineaCarritoBackend = {
   nota?: string | null;
 };
 
+/** Descuento del carrito; `tipo` es opcional (payloads antiguos no lo traen). */
+export type DescuentoCarrito = {
+  nombre: string;
+  monto: number;
+  tipo?: "PROMOCION" | "CUPON";
+};
+
 /** Carrito con totales recalculados (SPEC-11 Req. 3). Precios desde herramientas. */
 export type CarritoBackend = {
   lineas: LineaCarritoBackend[];
   subtotal: number;
-  descuentos: { nombre: string; monto: number }[];
+  descuentos: DescuentoCarrito[];
   costoEnvio: number | null;
   envio?: string | null;
   total: number;

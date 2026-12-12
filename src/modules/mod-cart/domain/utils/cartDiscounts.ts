@@ -1,7 +1,7 @@
 import { parseAmount } from "@/modules/mod-catalog/public";
 
 export type ParsedDiscounts = {
-  items: { name: string; amount: number }[];
+  items: { name: string; amount: number; tipo?: "PROMOCION" | "CUPON" }[];
   unavailable: boolean;
 };
 
@@ -22,7 +22,26 @@ export function parseCartDiscounts(value: unknown): ParsedDiscounts {
       continue;
     }
     const name = typeof row.nombre === "string" ? row.nombre.trim() : "";
-    result.items.push({ name: name || "Descuento", amount });
+    const tipo = row.tipo === "CUPON" || row.tipo === "PROMOCION" ? row.tipo : undefined;
+    result.items.push({ name: name || "Descuento", amount, ...(tipo ? { tipo } : {}) });
   }
   return result;
+}
+
+const PREFIJO_CUPON = "Cupón ";
+
+/** Un descuento es el del cupón por `tipo`; sin `tipo` (payload antiguo) por el prefijo "Cupón ". */
+export function esDescuentoCupon(d: { name: string; tipo?: string }): boolean {
+  if (d.tipo) return d.tipo === "CUPON";
+  return d.name.startsWith(PREFIJO_CUPON);
+}
+
+/** Descuento del cupón aplicado (solo su monto), o undefined si no hay. */
+export function buscarDescuentoCupon(value: unknown) {
+  return parseCartDiscounts(value).items.find(esDescuentoCupon);
+}
+
+/** Código del cupón a partir de "Cupón <CODE>" (sin repetir la palabra "Cupón"). */
+export function codigoDeCupon(name: string): string {
+  return name.startsWith(PREFIJO_CUPON) ? name.slice(PREFIJO_CUPON.length).trim() : name;
 }

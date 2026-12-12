@@ -384,6 +384,42 @@ describe("CartPage: cupón (SPEC-13)", () => {
     h.cartData = undefined;
   });
 
+  it("desglosa ofertas y cupón: la caja del cupón usa solo el monto del cupón", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      descuentos: [
+        { nombre: "Ofertas", monto: 49.1, tipo: "PROMOCION" },
+        { nombre: "Cupón CATALOGO10", monto: 17.99, tipo: "CUPON" },
+      ],
+    };
+    renderCart();
+    expect(screen.getByText("Ofertas")).toBeTruthy();
+    expect(screen.getByText("Cupón CATALOGO10")).toBeTruthy();
+    expect(screen.getByText(/ahorras S\/ 17.99/)).toBeTruthy();
+    expect(screen.queryByText(/ahorras S\/ 67.09/)).toBeNull();
+    h.cartData = undefined;
+  });
+
+  it("no toma una promoción como cupón aunque aparezca primero", () => {
+    h.cartData = {
+      ...h.CARRITO,
+      descuentos: [{ nombre: "Ofertas", monto: 49.1, tipo: "PROMOCION" }],
+    };
+    renderCart();
+    expect(screen.queryByRole("button", { name: /Quitar cupón/i })).toBeNull();
+    h.cartData = undefined;
+  });
+
+  it("muestra el detalle del backend cuando el cupón es rechazado", async () => {
+    const detail = "Tu compra no alcanza el monto mínimo de este cupón.";
+    h.aplicarCupon.mockRejectedValue({
+      response: { status: 422, data: { code: "CUPON_INVALIDO", motivo: "MONTO_MINIMO", detail } },
+    });
+    renderCart();
+    aplicar("MINIMO");
+    expect(await screen.findByText(detail)).toBeDefined();
+  });
+
   it("quita el cupón cuando el carrito trae el descuento", async () => {
     h.CARRITO.descuentos = [{ nombre: "Cupón SPORT10", monto: 10 }];
     h.CARRITO.total = 90;

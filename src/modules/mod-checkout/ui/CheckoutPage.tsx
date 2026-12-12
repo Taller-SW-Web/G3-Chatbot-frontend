@@ -20,7 +20,7 @@ import type {
 } from "@/modules/mod-checkout/domain/schemas/direccion.schema";
 import type { PagoInput } from "@/modules/mod-checkout/domain/schemas/pago.schema";
 import type { CheckoutSesionData, LineaDesactualizada } from "@/modules/mod-checkout/ports/checkoutPort";
-import { useCarrito } from "@/modules/mod-cart/public";
+import { buscarDescuentoCupon, codigoDeCupon, useCarrito } from "@/modules/mod-cart/public";
 import { CotizacionEnvio, useCotizacionEnvio } from "@/modules/mod-shipping/public";
 import { problemCode } from "@/shared/api/httpError";
 import { OtpCelularFlow } from "@/shared/auth/OtpCelularFlow";
@@ -127,7 +127,7 @@ export function CheckoutPage() {
   // SPEC-13 Req. 6 / decisión D1: el checkout muestra el cupón aplicado en
   // solo lectura. El nombre lo arma el backend como "Cupón <código>".
   const cuponAplicado =
-    carritoQuery.data?.descuentos?.find((d) => d.nombre.startsWith("Cupón ")) ?? null;
+    buscarDescuentoCupon(carritoQuery.data?.descuentos) ?? null;
   const queryClient = useQueryClient();
   const customerKey = cliente?.id ?? cliente?.correo;
   const documentoPrevio = getLastCheckoutDocument(customerKey);
@@ -556,8 +556,8 @@ export function CheckoutPage() {
             >
               <span>
                 <span className="text-text-secondary">Cupón aplicado: </span>
-                <span className="font-semibold">{cuponAplicado.nombre}</span>
-                <span className="font-semibold text-success-strong"> · -S/ {Number(cuponAplicado.monto).toFixed(2)}</span>
+                <span className="font-semibold">{codigoDeCupon(cuponAplicado.name)}</span>
+                <span className="font-semibold text-success-strong"> · -S/ {cuponAplicado.amount.toFixed(2)}</span>
               </span>
               <Link href="/carrito" className="shrink-0 font-semibold underline text-text-secondary hover:text-text-primary">
                 Cambiar
