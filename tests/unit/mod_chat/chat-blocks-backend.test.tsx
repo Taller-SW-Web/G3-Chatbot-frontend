@@ -257,6 +257,42 @@ describe("chat blocks with the backend contract", () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the requested quantity when the selector completes the add (#382)", async () => {
+    h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+    const onAction = vi.fn();
+    const selector = {
+      id: "s-qty",
+      tipo: "SELECTOR_VARIANTE",
+      datos: { product_id: "prod-001", name: "Producto", faltantes: ["talla", "color"], cantidad: 2 },
+    } as unknown as Bloque;
+    bubble([selector], onAction);
+    expect(await screen.findByText(/2 unidades/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "42" }));
+    fireEvent.click(screen.getByRole("button", { name: "negro" }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "AGREGAR_AL_CARRITO",
+        payload: { product_id: "prod-001", talla: "42", color: "negro", cantidad: 2 },
+      })
+    );
+  });
+
+  it.each([0, 11, 1.5, "2", null])("ignores an invalid selector quantity (%s) and adds 1", async (cantidad) => {
+    h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+    const onAction = vi.fn();
+    const selector = {
+      id: "s-bad-qty",
+      tipo: "SELECTOR_VARIANTE",
+      datos: { product_id: "prod-001", faltantes: ["color"], seleccion: { talla: "42" }, cantidad },
+    } as unknown as Bloque;
+    bubble([selector], onAction);
+    fireEvent.click(await screen.findByRole("button", { name: "negro" }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { product_id: "prod-001", talla: "42", color: "negro" } })
+    );
+    expect(screen.queryByText(/unidades/)).toBeNull();
+  });
+
   it("seeds SELECTOR_VARIANTE with the known talla and only asks for the color", async () => {
     h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
     const onAction = vi.fn();
