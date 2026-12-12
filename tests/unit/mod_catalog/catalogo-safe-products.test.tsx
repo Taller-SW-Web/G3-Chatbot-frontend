@@ -47,6 +47,10 @@ describe("productos sin variantes con el contrato real de G6", () => {
 
   it.each(["ofertas", "recomendacion", "cross_sell"])("el carrusel %s envía sku y product_id reales", (variant) => {
     const onAction = bubble([{ tipo: "CARRUSEL_PRODUCTOS", datos: { variant, productos: [messiClub] } }]);
+    if (variant === "cross_sell") {
+      // jsdom no oculta el contenido de <details> cerrado; abrirlo reproduce al usuario real.
+      (screen.getByTestId("complementos") as HTMLDetailsElement).open = true;
+    }
     fireEvent.click(screen.getByRole("button", { name: "Agregar adidas Messi Club" }));
     expect(onAction).toHaveBeenCalledWith({ id: "AGREGAR_AL_CARRITO", etiqueta: "Agregar", origen: "carrusel", payload: { sku: messiClub.single_sku, product_id: messiClub.product_id } });
   });
