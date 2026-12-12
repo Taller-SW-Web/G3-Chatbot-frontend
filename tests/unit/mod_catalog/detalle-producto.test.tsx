@@ -131,3 +131,24 @@ describe("ModalShell: foco accesible (WCAG 2.4.3)", () => {
     expect(document.activeElement).toBe(disparador);
   });
 });
+
+describe("ModalShell: botón cerrar siempre visible (#295)", () => {
+  it("el encabezado con «Cerrar detalle» es sticky dentro del diálogo desplazable", () => {
+    render(
+      <ModalShell title="Detalle de producto" onClose={() => {}}>
+        <p>Contenido largo</p>
+      </ModalShell>
+    );
+    const encabezado = screen.getByTestId("modal-encabezado");
+    expect(encabezado.className).toContain("sticky");
+    expect(encabezado.className).toContain("top-0");
+    expect(encabezado.className).toContain("bg-white");
+    expect(encabezado.contains(screen.getByRole("button", { name: "Cerrar detalle" }))).toBe(true);
+    // WCAG 2.4.11: el foco no queda oculto bajo el encabezado fijo.
+    expect(screen.getByRole("dialog").className).toContain("scroll-pt-16");
+    const cerrar = screen.getByRole("button", { name: "Cerrar detalle" });
+    expect(cerrar.className).toContain("shrink-0");
+    expect(cerrar.className).toContain("w-11");
+    expect(cerrar.className).toContain("h-11");
+  });
+});
