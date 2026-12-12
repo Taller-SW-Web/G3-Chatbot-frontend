@@ -22,7 +22,7 @@ export { mensajeCupon } from "./application/errors/cuponMensajes";
 export { conversacionParaCarrito } from "./domain/utils/conversacionParaCarrito";
 export type { CarritoUI } from "./domain/entities/CarritoUI";
 export type { DatosCarritoBloque, LineaCarritoBloque } from "./domain/entities/DatosCarritoBloque";
-export { parseCartDiscounts } from "./domain/utils/cartDiscounts";
+export { parseCartDiscounts, buscarDescuentoCupon, codigoDeCupon } from "./domain/utils/cartDiscounts";
 
 export type {
   AgregarAlCarritoInput,

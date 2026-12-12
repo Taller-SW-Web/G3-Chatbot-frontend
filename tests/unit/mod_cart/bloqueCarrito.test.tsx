@@ -35,6 +35,26 @@ describe("BloqueCarrito: gate de pago (SPEC-11)", () => {
     expect(onPagar).toHaveBeenCalledTimes(1);
   });
 
+  it("lista cada descuento del carrito en su propia línea", () => {
+    render(
+      <BloqueCarrito
+        datos={{
+          ...baseDatos,
+          descuentos: [
+            { nombre: "Ofertas", monto: 49.1, tipo: "PROMOCION" },
+            { nombre: "Cupón CATALOGO10", monto: 17.99, tipo: "CUPON" },
+          ],
+        }}
+        onPagar={vi.fn()}
+        onVerCarrito={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Ofertas")).toBeTruthy();
+    expect(screen.getByText("Cupón CATALOGO10")).toBeTruthy();
+    expect(screen.getByText("S/ 49.10")).toBeTruthy();
+    expect(screen.getByText("S/ 17.99")).toBeTruthy();
+  });
+
   it("deshabilita pagar y muestra motivo si promociones_ok es false", () => {
     const onPagar = vi.fn();
     const datos: DatosCarritoBloque = {

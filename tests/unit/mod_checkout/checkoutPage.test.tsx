@@ -218,6 +218,24 @@ describe("CheckoutPage (SPEC-14, H4-F3)", () => {
     expect(screen.queryByRole("button", { name: /aplicar cupón/i })).toBeNull();
   });
 
+  it("rotula el cupón con su código y solo su monto, sin duplicar 'Cupón'", async () => {
+    mockApi.listarCarrito.mockResolvedValueOnce({
+      lineas: [{ item_id: "linea-1", sku: "SKU-ZAP-1", nombre: "Zapatilla Runner", cantidad: 1, precio: 229, disponible: true }],
+      subtotal: 229,
+      descuentos: [
+        { nombre: "Ofertas", monto: 49.1, tipo: "PROMOCION" },
+        { nombre: "Cupón CATALOGO10", monto: 17.99, tipo: "CUPON" },
+      ],
+      total: 161.91,
+      avisos: [],
+    });
+    renderCheckout();
+    const cupon = await screen.findByTestId("cupon-checkout");
+    expect(cupon.textContent).toContain("Cupón aplicado: CATALOGO10 · -S/ 17.99");
+    expect(cupon.textContent).not.toContain("Cupón Cupón");
+    expect(cupon.textContent).not.toContain("49.10");
+  });
+
   it("no muestra el bloque de cupón cuando el carrito no trae uno aplicado", async () => {
     renderCheckout();
     await screen.findByText("Continuar al pago · S/ 120.00");

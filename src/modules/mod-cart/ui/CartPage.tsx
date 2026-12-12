@@ -23,7 +23,7 @@ import type { CarritoBackend } from "@/modules/mod-cart/ports/carritoPort";
 import { CartDiscounts } from "@/modules/mod-cart/ui/CartDiscounts";
 import { PriceTag } from "@/modules/mod-catalog/public";
 import { parseAmount } from "@/modules/mod-catalog/public";
-import { parseCartDiscounts } from "@/modules/mod-cart/domain/utils/cartDiscounts";
+import { buscarDescuentoCupon } from "@/modules/mod-cart/domain/utils/cartDiscounts";
 import { desglosePrecioLinea } from "@/modules/mod-cart/domain/utils/precioLinea";
 import { sanitize } from "@/shared/security/sanitize";
 
@@ -297,9 +297,7 @@ export function CartPage({
   }
 
   const pendientes = cambiarCantidad.isPending || quitar.isPending || vaciar.isPending || reagregar.isPending;
-  const cuponAplicado = parseCartDiscounts(carrito?.descuentos).items.find((d) =>
-    d.name.startsWith("Cupón ")
-  );
+  const cuponAplicado = buscarDescuentoCupon(carrito?.descuentos);
 
   return (
     <div className="flex flex-col min-h-full" data-testid="cart-page">
