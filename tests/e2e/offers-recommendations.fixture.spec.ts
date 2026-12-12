@@ -127,7 +127,7 @@ for (const width of [390, 1280]) {
       await route.fulfill({ json: history([{ ...promotions, datos: { promociones: rows } }]) });
     });
     await page.goto(`/chat/${conversationId}`);
-    await expect(page.getByText("Desde el 31/10/2026 hasta el 31/12/2026")).toBeVisible();
+    await expect(page.getByText("Vigente del 31/10 al 31/12")).toBeVisible();
     await expect(page.getByText("PRIVATE")).toHaveCount(0);
     rows = [null];
     await page.reload();
