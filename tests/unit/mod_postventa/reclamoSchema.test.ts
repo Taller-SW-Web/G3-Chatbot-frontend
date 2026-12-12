@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   RECLAMO_MOTIVO_VALUES,
   RECLAMO_MOTIVOS,
+  etiquetaMotivoReclamo,
   reclamoSchema,
 } from "@/modules/mod-postventa/domain/schemas/reclamo.schema";
 
@@ -41,5 +42,13 @@ describe("reclamoSchema", () => {
 
   it("exige un detalle de al menos 20 caracteres", () => {
     expect(reclamoSchema.safeParse({ ...BASE, descripcion: "Muy corto" }).success).toBe(false);
+  });
+
+  it("traduce el código de G5 a la etiqueta visible y respeta un código desconocido", () => {
+    expect(etiquetaMotivoReclamo("PRODUCTO_DEFECTUOSO_O_INCORRECTO")).toBe(
+      "Producto defectuoso o incorrecto"
+    );
+    expect(etiquetaMotivoReclamo("ATENCION_INADECUADA")).toBe("Atención inadecuada");
+    expect(etiquetaMotivoReclamo("CODIGO_NUEVO_DE_G5")).toBe("CODIGO_NUEVO_DE_G5");
   });
 });

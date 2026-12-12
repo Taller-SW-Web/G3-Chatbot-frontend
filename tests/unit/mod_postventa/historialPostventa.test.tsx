@@ -308,6 +308,8 @@ describe("HistorialPostventa y bloques", () => {
 
     render(<ListaReclamos reclamos={reclamos} onSeleccionar={onSeleccionar} />);
 
+    expect(screen.getByText("Atención inadecuada")).toBeDefined();
+    expect(screen.queryByText("ATENCION_INADECUADA")).toBeNull();
     const btn = screen.getByRole("button", { name: "VER RECLAMO" });
     expect(btn).toBeDefined();
     fireEvent.click(btn);
