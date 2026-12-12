@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { BloqueCarrito } from "@/modules/mod-cart/public";
@@ -54,6 +54,7 @@ export function SelectorVarianteChat({
   failed = false,
   faltantes,
   seleccionInicial,
+  cantidad = 1,
   onAccion,
 }: {
   productId: string;
@@ -65,21 +66,32 @@ export function SelectorVarianteChat({
   faltantes: string[];
   /** Attributes the customer already gave (e.g. talla 42); never asked again. */
   seleccionInicial?: Record<string, string>;
+  /** Unidades pedidas por el cliente ("añade 2"); viajan en el agregado final. */
+  cantidad?: number;
   onAccion?: (accion: AccionDirecta) => void;
 }) {
   const [seleccion, setSeleccion] = useState<Record<string, string>>(seleccionInicial ?? {});
   const [enviado, setEnviado] = useState(false);
   /** This selector submitted and its action cycle has not finished yet. */
   const [enCurso, setEnCurso] = useState(false);
+  /** The submitted variant reached the cart: shown as a visible confirmation (#300). */
+  const [agregado, setAgregado] = useState(false);
   const [antesBusy, setAntesBusy] = useState(busy);
+  const estadoRef = useRef<HTMLParagraphElement>(null);
   if (busy !== antesBusy) {
     setAntesBusy(busy);
     if (antesBusy && !busy && enCurso) {
       setEnCurso(false);
       // Success keeps the selector locked (the product is already in the cart); only a failure re-enables it.
       if (failed) setEnviado(false);
+      else setAgregado(true);
     }
   }
+  // The fieldset disables the focused chip when the add starts; move focus to the
+  // confirmation so keyboard users land on the result (#300).
+  useEffect(() => {
+    if (agregado && !enCurso) estadoRef.current?.focus();
+  }, [agregado, enCurso]);
   const detalle = useQuery({
     queryKey: ["catalogo", "detalle", productId],
     queryFn: () => verDetalleProductoUseCase(container.catalogo, productId),
@@ -110,7 +122,7 @@ export function SelectorVarianteChat({
     if (atributos.every((a) => siguiente[a]) && findVariantSku(producto, siguiente.talla ?? null, siguiente.color ?? null)) {
       setEnviado(true);
       setEnCurso(true);
-      onAccion(accionAgregarVariante(productId, siguiente));
+      onAccion(accionAgregarVariante(productId, siguiente, cantidad));
     }
   }
 
@@ -121,9 +133,46 @@ export function SelectorVarianteChat({
     >
       <div className="flex items-center gap-2">
         {imagenProducto && <ProductImage src={imagenProducto} alt={name || producto.name} className="h-12 w-12" />}
-        <p className="font-semibold">{name || producto.name}</p>
+        <p className="font-semibold">
+          {name || producto.name}
+          {cantidad > 1 && <span className="font-normal text-text-secondary"> · {cantidad} unidades</span>}
+        </p>
       </div>
-      {enviado && busy && <p role="status" aria-live="polite">Añadiendo…</p>}
+      {/*
+        One persistent live region: it exists before its text changes, so screen
+        readers announce the result (the previous two conditionally mounted
+        regions were not announced). The spinner is decorative (#300).
+      */}
+      <p
+        ref={estadoRef}
+        role="status"
+        aria-atomic="true"
+        tabIndex={-1}
+        data-testid={enCurso && busy ? "selector-agregando" : agregado ? "selector-agregado" : undefined}
+        className={`flex items-center gap-2 text-[14px] font-semibold ${
+          enCurso && busy
+            ? "rounded-md bg-surface-cloud-subtle px-3 py-2 text-text-primary"
+            : agregado
+              ? "rounded-md bg-success-background px-3 py-2 text-success-strong"
+              : ""
+        }`}
+      >
+        {enCurso && busy && (
+          <>
+            <span
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-border-default border-t-action-primary motion-reduce:animate-none"
+            />
+            Agregando al carrito…
+          </>
+        )}
+        {agregado && !enCurso && (
+          <>
+            <span aria-hidden="true">✓</span>
+            Agregado al carrito
+          </>
+        )}
+      </p>
       <fieldset disabled={busy || enviado} aria-busy={busy} className="flex flex-col gap-3">
         {atributos.map((atributo) => (
           <SelectorVariante

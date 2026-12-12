@@ -334,16 +334,19 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         const bloques = resultado?.bloques ?? [];
         const error = errorDelResultado(bloques);
         setEligeCategoria(false);
+        // Any REST action that returns an ERROR block failed: the variant selector
+        // must not show a false "Agregado" confirmation (#300).
+        if (error) {
+          setErrorAccion(error);
+          setAccionFallida(true);
+        }
         // Cart-changing actions: refresh the cart cache so the header badge matches the server.
         if (CAMBIAN_CARRITO.has(accion.id)) {
           void queryClient.invalidateQueries({ queryKey: ["carrito"] });
         }
-        if (accion.id === "VER_DETALLE_PRODUCTO") {
+        if (accion.id === "VER_DETALLE_PRODUCTO" && !error) {
           const productId = productIdDelResultado(bloques, accion.payload);
-          if (error) {
-            setErrorAccion(error);
-            setAccionFallida(true);
-          } else if (!productId) {
+          if (!productId) {
             setErrorAccion("No pudimos cargar el detalle del producto.");
           } else {
             setDetalleAviso(null);
