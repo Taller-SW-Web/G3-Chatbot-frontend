@@ -9,7 +9,7 @@ import { BloqueCarrito } from "@/modules/mod-cart/ui/blocks/BloqueCarrito";
 import { ProductDetailModal } from "@/modules/mod-catalog/ui/blocks/DetalleProducto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { mapCarouselItem, mapProductDetail } from "@/modules/mod-catalog/domain/entities/CatalogoUI";
-import { formatPromotionDate, parseAmount, parseIsoDate, parsePromotions } from "@/modules/mod-catalog/domain/entities/PromocionesUI";
+import { formatPromotionDate, formatPromotionDayMonth, parseAmount, parseIsoDate, parsePromotions } from "@/modules/mod-catalog/domain/entities/PromocionesUI";
 import { mapearHistorial } from "@/modules/mod-chat/adapters/mapearHistorial";
 import type { Bloque } from "@/modules/mod-chat/domain/entities/Bloque";
 
@@ -37,6 +37,9 @@ describe("safe additive offer contract", () => {
     expect(parseIsoDate("2026-11-01T12:00:00")).toBeNull();
     expect(formatPromotionDate(promotion.valid_from)).toBe("31/10/2026");
     expect(formatPromotionDate("2027-01-01T02:00:00Z")).toBe("31/12/2026");
+    expect(formatPromotionDayMonth(promotion.valid_from)).toBe("31/10");
+    expect(formatPromotionDayMonth("2027-01-01T02:00:00Z")).toBe("31/12");
+    expect(formatPromotionDayMonth("2027-03-01T23:59:00-05:00")).toBe("01/03");
     expect(parsePromotions([{ ...promotion, coupon_code: "PRIVATE" }])).toEqual([promotion]);
     expect(parsePromotions([{ ...promotion, valid_until: "unknown" }])).toBeNull();
     expect(parsePromotions([{ ...promotion, valid_until: "2020-01-01T00:00:00Z" }])).toBeNull();
@@ -98,10 +101,17 @@ describe("safe additive offer contract", () => {
   it("renders public promotion summaries, empty and malformed states", () => {
     const { unmount, container } = bubble([{ tipo: "LISTA_PROMOCIONES", datos: { promociones: [null, { ...promotion, coupon_code: "PRIVATE", name: "<script>alert(1)</script>Campaña de prueba" }] } }]);
     expect(screen.getByText("Campaña de prueba")).toBeTruthy();
-    expect(screen.getByText("Desde el 31/10/2026 hasta el 30/11/2026")).toBeTruthy();
+    expect(screen.getByText("Vigente del 31/10 al 30/11")).toBeTruthy();
+    expect(screen.getByText("1 vigente")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Promociones" })).toBeTruthy();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.queryByText("PRIVATE")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
     unmount();
+    const many = bubble([{ tipo: "LISTA_PROMOCIONES", datos: { promociones: [promotion, { ...promotion, promotion_id: "fixture-open", name: "Sin fin", valid_until: null }] } }]);
+    expect(screen.getByText("2 vigentes")).toBeTruthy();
+    expect(screen.getByText("Vigente desde el 31/10 · Sin fecha de fin informada")).toBeTruthy();
+    many.unmount();
     const empty = bubble([{ tipo: "LISTA_PROMOCIONES", datos: { promociones: [] } }]);
     expect(screen.getByText(/No hay promociones vigentes/)).toBeTruthy();
     empty.unmount();
