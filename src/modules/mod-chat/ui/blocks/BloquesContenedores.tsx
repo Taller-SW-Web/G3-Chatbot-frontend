@@ -71,6 +71,8 @@ export function SelectorVarianteChat({
   const [enviado, setEnviado] = useState(false);
   /** This selector submitted and its action cycle has not finished yet. */
   const [enCurso, setEnCurso] = useState(false);
+  /** The submitted variant reached the cart: shown as a visible confirmation (#300). */
+  const [agregado, setAgregado] = useState(false);
   const [antesBusy, setAntesBusy] = useState(busy);
   if (busy !== antesBusy) {
     setAntesBusy(busy);
@@ -78,6 +80,7 @@ export function SelectorVarianteChat({
       setEnCurso(false);
       // Success keeps the selector locked (the product is already in the cart); only a failure re-enables it.
       if (failed) setEnviado(false);
+      else setAgregado(true);
     }
   }
   const detalle = useQuery({
@@ -123,7 +126,31 @@ export function SelectorVarianteChat({
         {imagenProducto && <ProductImage src={imagenProducto} alt={name || producto.name} className="h-12 w-12" />}
         <p className="font-semibold">{name || producto.name}</p>
       </div>
-      {enviado && busy && <p role="status" aria-live="polite">Añadiendo…</p>}
+      {enviado && busy && (
+        <p
+          role="status"
+          aria-live="polite"
+          data-testid="selector-agregando"
+          className="flex items-center gap-2 rounded-md bg-surface-cloud-subtle px-3 py-2 text-[14px] font-semibold text-text-primary"
+        >
+          <span
+            aria-hidden="true"
+            className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-border-default border-t-action-primary motion-reduce:animate-none"
+          />
+          Agregando al carrito…
+        </p>
+      )}
+      {agregado && !busy && (
+        <p
+          role="status"
+          aria-live="polite"
+          data-testid="selector-agregado"
+          className="flex items-center gap-2 rounded-md bg-success-background px-3 py-2 text-[14px] font-semibold text-success-strong"
+        >
+          <span aria-hidden="true">✓</span>
+          Agregado al carrito
+        </p>
+      )}
       <fieldset disabled={busy || enviado} aria-busy={busy} className="flex flex-col gap-3">
         {atributos.map((atributo) => (
           <SelectorVariante
