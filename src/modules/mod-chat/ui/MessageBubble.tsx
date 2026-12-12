@@ -306,6 +306,7 @@ export function renderBloque(
             faltantes={pedido.faltantes}
             seleccionInicial={pedido.seleccion}
             cantidad={pedido.cantidad}
+            variantes={pedido.variantes}
             onAccion={onQuickAction}
           />
         </div>

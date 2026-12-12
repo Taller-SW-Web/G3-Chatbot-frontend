@@ -8,6 +8,7 @@ import type {
   BloqueDetalle,
   BloqueFormulario,
   BloqueSelectorVariante,
+  VarianteSelector,
   DatosCarritoBloque,
 } from "@/modules/mod-chat/domain/entities/Bloque";
 import {
@@ -129,6 +130,7 @@ export function faltantesDeSelector(bloque: BloqueSelectorVariante): {
   faltantes: string[];
   seleccion: Record<string, string>;
   cantidad: number;
+  variantes: VarianteSelector[] | null;
 } | null {
   const datos = bloque.datos;
   if (!esObjeto(datos) || typeof datos.product_id !== "string" || !datos.product_id.trim()) return null;
@@ -151,7 +153,48 @@ export function faltantesDeSelector(bloque: BloqueSelectorVariante): {
     faltantes,
     seleccion,
     cantidad: cantidadPedida(datos.cantidad),
+    variantes: variantesDeSelector(datos.variantes),
   };
+}
+
+const DISPONIBILIDADES = ["DISPONIBLE", "STOCK_BAJO", "AGOTADO", "INDETERMINADO"];
+
+/** Variantes del selector; null cuando el payload no las trae (payload antiguo). */
+function variantesDeSelector(crudo: unknown): VarianteSelector[] | null {
+  if (!Array.isArray(crudo)) return null;
+  const texto = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+  const variantes: VarianteSelector[] = [];
+  for (const v of crudo) {
+    if (!esObjeto(v) || typeof v.sku !== "string") continue;
+    variantes.push({
+      sku: v.sku,
+      talla: texto(v.talla),
+      color: texto(v.color),
+      availability: typeof v.availability === "string" && DISPONIBILIDADES.includes(v.availability)
+        ? (v.availability as VarianteSelector["availability"])
+        : null,
+    });
+  }
+  return variantes;
+}
+
+/** Opciones de `atributo` con todas sus variantes AGOTADO, dada la seleccion actual del otro atributo. */
+export function opcionesAgotadas(
+  variantes: VarianteSelector[] | null | undefined,
+  atributo: "talla" | "color",
+  seleccion: Record<string, string>
+): string[] {
+  if (!variantes?.length) return [];
+  const otro = atributo === "talla" ? "color" : "talla";
+  const norm = (v: string | null) => (v ?? "").trim().toLowerCase();
+  const compatibles = variantes.filter((v) => !seleccion[otro] || norm(v[otro]) === norm(seleccion[otro]));
+  const porValor = new Map<string, boolean>();
+  for (const v of compatibles) {
+    const valor = v[atributo];
+    if (!valor) continue;
+    porValor.set(valor, (porValor.get(valor) ?? true) && v.availability === "AGOTADO");
+  }
+  return [...porValor].filter(([, agotada]) => agotada).map(([valor]) => valor);
 }
 
 /** Cantidad del selector: entero de 1 a 10; cualquier otro valor cae en 1. */

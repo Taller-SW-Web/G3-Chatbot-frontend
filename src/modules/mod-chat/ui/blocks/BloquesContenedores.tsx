@@ -9,10 +9,11 @@ import { ProductImage, SelectorVariante } from "@/modules/mod-catalog/public";
 import { useChatStore } from "@/shared/auth/chatStore";
 import { verDetalleProductoUseCase } from "@/modules/mod-catalog/public";
 import { container } from "@/shared/di/container";
-import type { DatosCarritoBloque } from "@/modules/mod-chat/domain/entities/Bloque";
+import type { DatosCarritoBloque, VarianteSelector } from "@/modules/mod-chat/domain/entities/Bloque";
 import { findVariantSku, canAddWithAvailability } from "@/modules/mod-catalog/public";
 import {
   accionAgregarVariante,
+  opcionesAgotadas,
   opcionesDeAtributo,
   type AccionDirecta,
 } from "@/modules/mod-chat/domain/utils/bloquesChat";
@@ -41,6 +42,23 @@ export function CarritoChat({ datos }: { datos: DatosCarritoBloque }) {
 
 const ETIQUETA_ATRIBUTO: Record<string, string> = { talla: "Talla", color: "Color" };
 
+/** Quita de la seleccion inicial los atributos cuya combinacion esta agotada; nunca se preselecciona una opcion deshabilitada. */
+function limpiarSeleccionAgotada(
+  seleccion: Record<string, string>,
+  variantes: VarianteSelector[] | null
+): { inicial: Record<string, string>; descartados: ("talla" | "color")[] } {
+  const inicial = { ...seleccion };
+  const descartados: ("talla" | "color")[] = [];
+  for (const atributo of ["talla", "color"] as const) {
+    const valor = seleccion[atributo];
+    if (valor && opcionesAgotadas(variantes, atributo, seleccion).includes(valor)) {
+      delete inicial[atributo];
+      descartados.push(atributo);
+    }
+  }
+  return { inicial, descartados };
+}
+
 /**
  * Container: SELECTOR_VARIANTE. The block only names the missing attributes, so the
  * options come from the product detail. Once every attribute is chosen, the add action
@@ -55,6 +73,7 @@ export function SelectorVarianteChat({
   faltantes,
   seleccionInicial,
   cantidad = 1,
+  variantes = null,
   onAccion,
 }: {
   productId: string;
@@ -68,9 +87,12 @@ export function SelectorVarianteChat({
   seleccionInicial?: Record<string, string>;
   /** Unidades pedidas por el cliente ("añade 2"); viajan en el agregado final. */
   cantidad?: number;
+  /** Disponibilidad por variante; ausente: todas las opciones se pueden elegir. */
+  variantes?: VarianteSelector[] | null;
   onAccion?: (accion: AccionDirecta) => void;
 }) {
-  const [seleccion, setSeleccion] = useState<Record<string, string>>(seleccionInicial ?? {});
+  const [{ inicial, descartados }] = useState(() => limpiarSeleccionAgotada(seleccionInicial ?? {}, variantes));
+  const [seleccion, setSeleccion] = useState<Record<string, string>>(inicial);
   const [enviado, setEnviado] = useState(false);
   /** This selector submitted and its action cycle has not finished yet. */
   const [enCurso, setEnCurso] = useState(false);
@@ -113,7 +135,7 @@ export function SelectorVarianteChat({
     return <p role="status" className="text-[13px] text-text-secondary">No podemos agregar este producto ahora. Vuelve a consultar en un momento.</p>;
   }
   const imagenProducto = image || producto.image;
-  const atributos = faltantes.filter((f) => f === "talla" || f === "color");
+  const atributos = (["talla", "color"] as const).filter((a) => faltantes.includes(a) || descartados.includes(a));
 
   function elegir(atributo: string, valor: string) {
     if (busy || enviado || !onAccion) return;
@@ -179,6 +201,7 @@ export function SelectorVarianteChat({
             key={atributo}
             atributo={ETIQUETA_ATRIBUTO[atributo] ?? atributo}
             opciones={opcionesDeAtributo(producto, atributo, seleccion)}
+            agotadas={opcionesAgotadas(variantes, atributo, seleccion)}
             valor={seleccion[atributo] ?? "Elige"}
             onChange={(v) => elegir(atributo, v)}
           />
