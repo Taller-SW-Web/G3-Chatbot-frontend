@@ -122,6 +122,46 @@ describe("chat blocks with the backend contract", () => {
     expect(screen.queryByTestId("bloque-detalle-producto")).toBeNull();
   });
 
+  it("offers AGREGAR AL CARRITO in the chat product sheet before complements (#296)", () => {
+    const onAction = vi.fn();
+    bubble([{ id: "d", tipo: "DETALLE_PRODUCTO", datos: { producto: PRODUCTO } } as unknown as Bloque], onAction);
+    const boton = within(screen.getByTestId("bloque-detalle-producto")).getByRole("button", { name: "AGREGAR AL CARRITO" });
+    fireEvent.click(boton);
+    // With variants the backend answers with SELECTOR_VARIANTE (SPEC-09).
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "AGREGAR_AL_CARRITO", payload: { product_id: "prod-001" } })
+    );
+  });
+
+  it("sends the single SKU of a product without variants", () => {
+    const onAction = vi.fn();
+    const simple = { ...PRODUCTO, has_variants: false, single_sku: "BAL-01", variants: [] };
+    bubble([{ id: "d", tipo: "DETALLE_PRODUCTO", datos: { producto: simple } } as unknown as Bloque], onAction);
+    fireEvent.click(screen.getByRole("button", { name: "AGREGAR AL CARRITO" }));
+    expect(onAction).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { sku: "BAL-01", product_id: "prod-001" } })
+    );
+  });
+
+  it.each([
+    ["sold out", { availability: "AGOTADO" }],
+    ["without price", { price: null, price_text: "Precio no disponible" }],
+  ])("hides the sheet CTA when the product cannot be added (%s)", (_caso, cambio) => {
+    bubble([{ id: "d", tipo: "DETALLE_PRODUCTO", datos: { producto: { ...PRODUCTO, ...cambio } } } as unknown as Bloque], vi.fn());
+    expect(screen.queryByRole("button", { name: "AGREGAR AL CARRITO" })).toBeNull();
+  });
+
+  it("disables the sheet CTA while another chat action is running", () => {
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <MessageBubble rol="bot" texto="" actionsBusy onQuickAction={vi.fn()}
+          bloques={[{ id: "d", tipo: "DETALLE_PRODUCTO", datos: { producto: PRODUCTO } } as unknown as Bloque]} />
+      </QueryClientProvider>
+    );
+    expect((screen.getByRole("button", { name: "AGREGAR AL CARRITO" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   const CARRITO = {
     id: "c1",
     tipo: "CARRITO",

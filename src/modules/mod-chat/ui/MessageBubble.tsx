@@ -23,6 +23,7 @@ import type {
 } from "@/modules/mod-chat/domain/entities/Bloque";
 import {
   accionAgregarDeTarjeta,
+  accionAgregarDesdeDetalle,
   accionVerDetalle,
   datosDeCarrito,
   detalleDeBloque,
@@ -31,6 +32,7 @@ import {
   productosDeCarrusel,
   carouselMetadata,
   parseQuickActions,
+  puedeComprarDesdeDetalle,
 } from "@/modules/mod-chat/domain/utils/bloquesChat";
 import { sanitize } from "@/shared/security/sanitize";
 import { parsePromotions } from "@/modules/mod-catalog/public";
@@ -154,6 +156,19 @@ export function renderBloque(
       return (
         <div key={clave} data-testid="bloque-detalle-producto" className="mt-2">
           <DetalleProducto p={detalle} />
+          {/* CTA de la ficha (SPEC-09 Req. 3, #296): va antes de los complementos. */}
+          {puedeComprarDesdeDetalle(detalle) && (
+            <button
+              type="button"
+              data-testid="btn-agregar-detalle"
+              disabled={!onQuickAction || actionsBusy}
+              aria-busy={actionsBusy}
+              onClick={() => onQuickAction?.(accionAgregarDesdeDetalle(detalle))}
+              className="mt-3 w-full wf-btn py-3 text-sm font-bold tracking-wide bg-action-primary text-surface-ink disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              AGREGAR AL CARRITO
+            </button>
+          )}
         </div>
       );
     }
