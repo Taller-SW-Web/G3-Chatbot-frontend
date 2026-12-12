@@ -222,6 +222,25 @@ it("abre el modal al instante con imagen, nombre y precio de la tarjeta (#295)",
   expect(screen.getByRole("dialog", { name: "Detalle de producto" })).toBeTruthy();
 });
 
+it("no habilita el CTA del detalle mientras la acción REST sigue en vuelo (#295)", async () => {
+  let responder!: (r: unknown) => void;
+  h.execute.mockImplementation(() => new Promise((resolve) => { responder = resolve; }));
+  h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+  abrirChat();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
+  );
+
+  const dialog = await screen.findByRole("dialog", { name: "Detalle de producto" });
+  expect(within(dialog).getByTestId("detalle-vista-previa")).toBeTruthy();
+  // Aunque el catálogo ya tenga el detalle cacheado, el CTA espera la confirmación REST.
+  await waitFor(() => expect(h.detalle).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: "AGREGAR AL CARRITO" })).toBeNull();
+
+  await act(async () => responder(respuestaDetalle()));
+  expect(await screen.findByRole("button", { name: "AGREGAR AL CARRITO" })).toBeTruthy();
+});
+
 it("no reabre el detalle si el cliente lo cerró antes de la respuesta REST (#295)", async () => {
   let responder!: (r: unknown) => void;
   h.execute.mockImplementation(() => new Promise((resolve) => { responder = resolve; }));
@@ -324,6 +343,42 @@ it("mantiene el detalle abierto si AGREGAR_AL_CARRITO responde un bloque ERROR",
   const aviso = await screen.findByTestId("detalle-aviso");
   expect(aviso.textContent).toContain("No hay stock suficiente");
   expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+it("no confirma el agregado del selector si la acción REST devuelve ERROR", async () => {
+  h.chatState.mensajes = [
+    {
+      id: "bot-selector",
+      conversacionId: "fixture",
+      rol: "bot",
+      texto: "",
+      creadoEn: "2026-12-10T00:00:00Z",
+      bloques: [
+        {
+          id: "selector-1",
+          tipo: "SELECTOR_VARIANTE",
+          datos: { product_id: "prod-001", faltantes: ["talla", "color"] },
+        } as unknown as Bloque,
+      ],
+    },
+  ];
+  h.execute.mockResolvedValue({
+    texto: "",
+    bloques: [
+      { id: "error-add", tipo: "ERROR", code: "STOCK_INSUFICIENTE", mensaje: "Sin stock" },
+    ] as Bloque[],
+  });
+  abrirChat();
+
+  fireEvent.click(await screen.findByRole("button", { name: "42" }));
+  fireEvent.click(screen.getByRole("button", { name: "negro" }));
+
+  expect(await screen.findByTestId("error-accion")).toBeTruthy();
+  expect(screen.queryByTestId("selector-agregado")).toBeNull();
+  // The failed attempt re-enables the selector instead of locking it forever.
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "negro" }).matches(":disabled")).toBe(false)
+  );
 });
 
 it("avisa y deja el detalle abierto si el chat está ocupado al agregar", async () => {

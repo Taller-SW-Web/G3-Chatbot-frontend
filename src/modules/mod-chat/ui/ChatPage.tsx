@@ -358,6 +358,12 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         const bloques = resultado?.bloques ?? [];
         const error = errorDelResultado(bloques);
         setEligeCategoria(false);
+        // Any REST action that returns an ERROR block failed: the variant selector
+        // must not show a false "Agregado" confirmation (#300).
+        if (error) {
+          setErrorAccion(error);
+          setAccionFallida(true);
+        }
         // Cart-changing actions: refresh the cart cache so the header badge matches the server.
         if (CAMBIAN_CARRITO.has(accion.id)) {
           void queryClient.invalidateQueries({ queryKey: ["carrito"] });
@@ -366,10 +372,11 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
           const productId = productIdDelResultado(bloques, accion.payload);
           // Si el cliente ya cerró el modal optimista, la respuesta no lo vuelve a abrir.
           const sigueAbierto = idOptimista === null || detalleOptimistaRef.current === idOptimista;
-          if (error || !productId) {
+          if (error) {
             if (idOptimista && sigueAbierto) cerrarDetalleOptimista();
-            setErrorAccion(error ?? "No pudimos cargar el detalle del producto.");
-            if (error) setAccionFallida(true);
+          } else if (!productId) {
+            if (idOptimista && sigueAbierto) cerrarDetalleOptimista();
+            setErrorAccion("No pudimos cargar el detalle del producto.");
           } else if (sigueAbierto) {
             detalleOptimistaRef.current = null;
             setDetalleAviso(null);
@@ -678,14 +685,19 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
                   aria-hidden="true"
                   className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-border-default border-t-action-primary motion-reduce:animate-none"
                 />
-                {vistaPreviaDetalle ? "Cargando tallas y disponibilidad…" : "Cargando detalle…"}
+                {vistaPreviaDetalle
+                  ? vistaPreviaDetalle.hasVariants
+                    ? "Cargando tallas y disponibilidad…"
+                    : "Cargando disponibilidad…"
+                  : "Cargando detalle…"}
               </p>
             </>
           )}
         </ModalShell>
       )}
-      {detalleId != null && detalle != null && (
+      {detalleId != null && detalle != null && pendingActionId !== "VER_DETALLE_PRODUCTO" && (
         <ProductDetailModal
+          key={detalle.product_id}
           p={detalle}
           onClose={cerrarDetalle}
           onAdd={(sel) => void agregarDesdeDetalle(detalle, sel)}
