@@ -114,7 +114,7 @@ export function BloqueCarrito({
           data-testid="btn-pagar"
           className="wf-btn py-2.5 text-[11px] font-bold bg-action-primary text-surface-ink disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          PAGAR
+          IR A PAGAR
         </button>
       </div>
       {!puedePagar && motivoBloqueo && (
