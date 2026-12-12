@@ -60,6 +60,16 @@ export type BloqueDetalle = BloqueBase & {
   datos: { producto: BackendProductDetail };
 };
 
+/** Disponibilidad de una variante del selector; solo AGOTADO la deshabilita. */
+export type DisponibilidadVariante = "DISPONIBLE" | "STOCK_BAJO" | "AGOTADO" | "INDETERMINADO";
+
+export type VarianteSelector = {
+  sku: string;
+  talla: string | null;
+  color: string | null;
+  availability: DisponibilidadVariante | null;
+};
+
 /** Missing attributes the backend asks for before it can add a variant to the cart. */
 export type BloqueSelectorVariante = BloqueBase & {
   tipo: "SELECTOR_VARIANTE";
@@ -71,6 +81,8 @@ export type BloqueSelectorVariante = BloqueBase & {
     seleccion?: Record<string, string>;
     /** Unidades que pidió el cliente; el agregado final las conserva (#382). */
     cantidad?: number;
+    /** Variantes con su disponibilidad; ausente en payloads antiguos. */
+    variantes?: VarianteSelector[];
   };
 };
 
