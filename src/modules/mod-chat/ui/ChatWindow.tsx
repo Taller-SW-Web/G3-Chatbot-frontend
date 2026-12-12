@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { CatalogCardItem } from "@/modules/mod-catalog/public";
 import { MessageBubble } from "@/modules/mod-chat/ui/MessageBubble";
 import { BotFeedback } from "@/modules/mod-chat/ui/BotFeedback";
 import type { AvisoChat, ItemChat } from "@/modules/mod-chat/ui/chatPresentacion";
@@ -11,6 +12,8 @@ export type AccionRapidaChat = {
   payload?: Record<string, unknown>;
   /** UI-only origin of an add; the payload sent to the backend stays `{tipo, payload}`. */
   origen?: "carrusel" | "detalle";
+  /** Card data already on screen; only the UI uses it, never sent to the backend (#295). */
+  vistaPrevia?: CatalogCardItem;
 };
 
 function esPromesa(valor: unknown): valor is Promise<unknown> {

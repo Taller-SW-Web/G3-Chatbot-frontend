@@ -25,6 +25,8 @@ export type AccionDirecta = {
   payload: Record<string, unknown>;
   /** Where the add came from; lets the chat avoid overlaying the wrong block (#296). */
   origen?: "carrusel" | "detalle";
+  /** Card shown while the detail loads; UI only, never part of the payload (#295). */
+  vistaPrevia?: CatalogCardItem;
 };
 
 export function esObjeto(v: unknown): v is Record<string, unknown> {
@@ -168,6 +170,7 @@ export function accionVerDetalle(p: CatalogCardItem): AccionDirecta {
     id: "VER_DETALLE_PRODUCTO",
     etiqueta: "Ver detalle",
     payload: { product_id: p.product_id },
+    vistaPrevia: p,
   };
 }
 
