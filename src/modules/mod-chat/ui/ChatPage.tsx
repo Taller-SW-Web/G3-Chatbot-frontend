@@ -29,6 +29,7 @@ import {
 import { detalleDeBloque } from "@/modules/mod-chat/domain/utils/bloquesChat";
 import type { Bloque, BloqueDetalle, BloqueError } from "@/modules/mod-chat/domain/entities/Bloque";
 import { container } from "@/shared/di/container";
+import { sanitize } from "@/shared/security/sanitize";
 import { MENSAJE_MAX_CARACTERES } from "@/modules/mod-chat/application/enviarMensajeUseCase";
 import { ADJUNTOS_MAX_POR_MENSAJE } from "@/modules/mod-chat/domain/entities/Adjunto";
 import { AttachmentButton } from "@/modules/mod-chat/ui/AttachmentButton";
@@ -37,10 +38,13 @@ import { AttachmentPrivacyNotice } from "@/modules/mod-chat/ui/AttachmentPrivacy
 import { AttachmentSourceSheet } from "@/modules/mod-chat/ui/AttachmentSourceSheet";
 import {
   ModalShell,
+  PriceTag,
   ProductDetailModal,
+  ProductImage,
   consultarDisponibilidadUseCase,
   toAvailabilityState,
   verDetalleProductoUseCase,
+  type CatalogCardItem,
   type CatalogDetail,
 } from "@/modules/mod-catalog/public";
 
@@ -129,6 +133,10 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
   const [origenAdjuntos, setOrigenAdjuntos] = useState(false);
   /** Producto cuyo detalle se muestra en el modal (el `product_id` lo fija la acción REST). */
   const [detalleId, setDetalleId] = useState<string | null>(null);
+  /** Datos de la tarjeta tocada: el modal los muestra mientras carga el detalle (#295). */
+  const [vistaPreviaDetalle, setVistaPreviaDetalle] = useState<CatalogCardItem | null>(null);
+  /** Producto abierto de forma optimista; se limpia si el cliente cierra antes de la respuesta. */
+  const detalleOptimistaRef = useRef<string | null>(null);
   /** Error de «Agregar» visible sobre el modal; el modal no se cierra si falla. */
   const [detalleAviso, setDetalleAviso] = useState<string | null>(null);
   const archivoAdjuntoRef = useRef<HTMLInputElement>(null);
@@ -282,6 +290,13 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
     (origen === "camara" ? camaraAdjuntoRef : archivoAdjuntoRef).current?.click();
   }
 
+  /** Cierra el modal abierto de forma optimista cuando la acción REST no lo confirma. */
+  const cerrarDetalleOptimista = useCallback(() => {
+    detalleOptimistaRef.current = null;
+    setDetalleId(null);
+    setVistaPreviaDetalle(null);
+  }, []);
+
   const ejecutarAccionRapida = useCallback(
     async (accion: AccionRapidaChat): Promise<ResultadoAccionRapida> => {
       if (estado === "enviando" || estado === "cargando" || accionOcupadaRef.current) {
@@ -323,6 +338,15 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
       setPendingActionId(accion.id);
       setErrorAccion(null);
       setAccionFallida(false);
+      // El modal se abre al instante con el product_id de la tarjeta y sus datos visibles;
+      // la acción REST sigue registrándose en paralelo (RN-CNV-13) y confirma o cierra (#295).
+      const idOptimista = accion.id === "VER_DETALLE_PRODUCTO" ? productIdDelResultado([], accion.payload) : null;
+      if (idOptimista) {
+        detalleOptimistaRef.current = idOptimista;
+        setDetalleAviso(null);
+        setVistaPreviaDetalle(accion.vistaPrevia?.product_id === idOptimista ? accion.vistaPrevia : null);
+        setDetalleId(idOptimista);
+      }
       try {
         // Toda acción de botón viaja por REST al mismo caso de uso que usa el LLM
         // (SPEC-05 Req. 8). El detalle se abre después, con el `product_id` del resultado:
@@ -344,12 +368,19 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         if (CAMBIAN_CARRITO.has(accion.id)) {
           void queryClient.invalidateQueries({ queryKey: ["carrito"] });
         }
-        if (accion.id === "VER_DETALLE_PRODUCTO" && !error) {
+        if (accion.id === "VER_DETALLE_PRODUCTO") {
           const productId = productIdDelResultado(bloques, accion.payload);
-          if (!productId) {
+          // Si el cliente ya cerró el modal optimista, la respuesta no lo vuelve a abrir.
+          const sigueAbierto = idOptimista === null || detalleOptimistaRef.current === idOptimista;
+          if (error) {
+            if (idOptimista && sigueAbierto) cerrarDetalleOptimista();
+          } else if (!productId) {
+            if (idOptimista && sigueAbierto) cerrarDetalleOptimista();
             setErrorAccion("No pudimos cargar el detalle del producto.");
-          } else {
+          } else if (sigueAbierto) {
+            detalleOptimistaRef.current = null;
             setDetalleAviso(null);
+            if (productId !== idOptimista) setVistaPreviaDetalle(null);
             setDetalleId(productId);
           }
         }
@@ -364,6 +395,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         return { ok: true };
       } catch {
         const mensaje = "No se pudo completar la acción. Inténtalo de nuevo.";
+        if (idOptimista && detalleOptimistaRef.current === idOptimista) cerrarDetalleOptimista();
         setErrorAccion(mensaje);
         setAccionFallida(true);
         return { ok: false, ocupado: false, mensaje };
@@ -372,7 +404,7 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
         setPendingActionId(null);
       }
     },
-    [conversationId, ejecutarAccionCliente, estado, queryClient, recargarSilencioso]
+    [cerrarDetalleOptimista, conversationId, ejecutarAccionCliente, estado, queryClient, recargarSilencioso]
   );
 
   // Primer mensaje o acción inicial que dejó otra pantalla (Home, tarjetas, estados vacíos):
@@ -417,7 +449,9 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
 
   /** Cierra el detalle y limpia el aviso de «Agregar» para que no reaparezca al reabrir. */
   const cerrarDetalle = useCallback(() => {
+    detalleOptimistaRef.current = null;
     setDetalleId(null);
+    setVistaPreviaDetalle(null);
     setDetalleAviso(null);
   }, []);
 
@@ -629,18 +663,41 @@ export function ChatPage({ conversationId }: { conversationId: string }) {
               </button>
             </>
           ) : (
-            <p
-              data-testid="detalle-cargando"
-              role="status"
-              className="text-[13px] text-text-secondary"
-            >
-              Cargando detalle…
-            </p>
+            <>
+              {vistaPreviaDetalle && (
+                <div data-testid="detalle-vista-previa" className="flex flex-col gap-2">
+                  <ProductImage
+                    src={vistaPreviaDetalle.image}
+                    alt={sanitize(vistaPreviaDetalle.name)}
+                    className="h-40 w-full"
+                    emojiClassName="text-[36px]"
+                  />
+                  <p className="font-heading text-[20px] uppercase">{sanitize(vistaPreviaDetalle.name)}</p>
+                  <div className="text-[14px] text-text-secondary"><PriceTag {...vistaPreviaDetalle} /></div>
+                </div>
+              )}
+              <p
+                data-testid="detalle-cargando"
+                role="status"
+                className="flex items-center gap-2 text-[13px] text-text-secondary"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-border-default border-t-action-primary motion-reduce:animate-none"
+                />
+                {vistaPreviaDetalle
+                  ? vistaPreviaDetalle.hasVariants
+                    ? "Cargando tallas y disponibilidad…"
+                    : "Cargando disponibilidad…"
+                  : "Cargando detalle…"}
+              </p>
+            </>
           )}
         </ModalShell>
       )}
-      {detalleId != null && detalle != null && (
+      {detalleId != null && detalle != null && pendingActionId !== "VER_DETALLE_PRODUCTO" && (
         <ProductDetailModal
+          key={detalle.product_id}
           p={detalle}
           onClose={cerrarDetalle}
           onAdd={(sel) => void agregarDesdeDetalle(detalle, sel)}
