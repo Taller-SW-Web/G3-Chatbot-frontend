@@ -135,6 +135,7 @@ async function swipe(page: Page, selector: string, dx: number, dy = 0) {
 }
 
 const viewports = [
+  { name: "celular 320x568", width: 320, height: 568, touch: true },
   { name: "celular 390x844", width: 390, height: 844, touch: true },
   { name: "tablet 820x1180", width: 820, height: 1180, touch: true },
   { name: "desktop 1280x900", width: 1280, height: 900, touch: false },

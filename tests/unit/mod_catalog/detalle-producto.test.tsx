@@ -144,5 +144,11 @@ describe("ModalShell: botón cerrar siempre visible (#295)", () => {
     expect(encabezado.className).toContain("top-0");
     expect(encabezado.className).toContain("bg-white");
     expect(encabezado.contains(screen.getByRole("button", { name: "Cerrar detalle" }))).toBe(true);
+    // WCAG 2.4.11: el foco no queda oculto bajo el encabezado fijo.
+    expect(screen.getByRole("dialog").className).toContain("scroll-pt-16");
+    const cerrar = screen.getByRole("button", { name: "Cerrar detalle" });
+    expect(cerrar.className).toContain("shrink-0");
+    expect(cerrar.className).toContain("w-11");
+    expect(cerrar.className).toContain("h-11");
   });
 });
