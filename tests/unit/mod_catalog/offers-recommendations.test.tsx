@@ -123,6 +123,8 @@ describe("recommendation and cross-sell presentation", () => {
   it("renders reasons and at most three cross-sell items without a local silence policy", () => {
     const action = vi.fn();
     bubble([{ tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "cross_sell", titulo: "Completa tu equipo", productos: [1, 2, 3, 4].map((n) => ({ ...item, product_id: `fixture-${n}`, name: `Complemento ${n}` })) } }, { tipo: "ACCIONES_RAPIDAS", acciones: [{ id: "SILENCIAR_COMPLEMENTOS", etiqueta: "No gracias", payload: {} }] }], action);
+    // Abrir el plegable para leer el contenido como lo haría el cliente.
+    (screen.getByTestId("complementos") as HTMLDetailsElement).open = true;
     expect(screen.getAllByText(item.recommendation_reason)).toHaveLength(3);
     expect(screen.queryByText("Complemento 4")).toBeNull();
     expect(screen.queryByText("Ver más productos")).toBeNull();
@@ -141,7 +143,14 @@ describe("recommendation and cross-sell presentation", () => {
     expect(seccion.open).toBe(true);
     const grupo = screen.getByRole("group", { name: "¿Te interesa complementarlo?" });
     expect(grupo.className).not.toContain("overflow-x-auto");
-    expect(grupo.className).toContain("auto-fit");
+    expect(grupo.className).toContain("auto-fill");
+  });
+  it("mantiene el tamaño de tarjeta cuando hay un solo complemento (#299)", () => {
+    bubble([{ tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "cross_sell", productos: [item] } }], vi.fn());
+    const seccion = screen.getByTestId("complementos") as HTMLDetailsElement;
+    seccion.open = true;
+    // auto-fill (no auto-fit) evita que una única tarjeta se estire a todo el ancho.
+    expect(screen.getByRole("group", { name: "¿Te interesa complementarlo?" }).className).toContain("auto-fill");
   });
   it("no pliega los carruseles de búsqueda ni el de complementos vacío", () => {
     bubble([{ tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "ofertas", titulo: "Ofertas", productos: [item] } }, { tipo: "CARRUSEL_PRODUCTOS", datos: { variant: "cross_sell", titulo: "Complementos", productos: [] } }], vi.fn());

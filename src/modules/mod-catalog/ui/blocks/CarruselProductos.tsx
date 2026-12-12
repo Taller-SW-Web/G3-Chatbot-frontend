@@ -46,7 +46,7 @@ export function CarruselProductos({
     <>
       {partial && <p role="status" className="px-1 text-[13px] text-text-secondary">Mostramos parte de los resultados. No pudimos consultar todos los datos ahora.</p>}
       {productos.length === 0 && !partial && <p role="status" className="text-[13px] text-text-secondary">No hay productos para mostrar.</p>}
-      <div role="group" aria-label={titulo || "Productos"} className={crossSell ? "grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2" : "grid grid-cols-2 gap-2"}>
+      <div role="group" aria-label={titulo || (crossSell ? "¿Te interesa complementarlo?" : "Productos")} className={crossSell ? "grid grid-cols-[repeat(auto-fill,minmax(8.5rem,10rem))] gap-2" : "grid grid-cols-2 gap-2"}>
         {visibles.map((p) => (
           <div key={p.product_id} className="relative min-w-0 rounded-md p-1.5 bg-white border border-border-default">
             {/* Una sola parada de tabulación para el detalle: imagen + textos. */}
@@ -89,7 +89,8 @@ export function CarruselProductos({
       )}
     </>
   );
-  const marco = "self-start w-full rounded-md bg-white border border-border-default p-2 flex flex-col gap-2 wf-card";
+  const marco = "self-start w-full rounded-md bg-white border border-border-default p-2 wf-card";
+  const marcoContenido = "flex flex-col gap-2";
   if (crossSell && visibles.length > 0) {
     // Complementos plegables y cerrados por defecto (#299): no tapan la
     // confirmación del carrito. <details> abre y cierra con Enter/Espacio.
@@ -103,12 +104,13 @@ export function CarruselProductos({
             <span aria-hidden="true" className="inline-block transition-transform group-open:rotate-180">▾</span>
           </span>
         </summary>
-        {contenido}
+        {/* <details> stays block: flex on <details> is not supported on older iOS Safari. */}
+        <div className={marcoContenido}>{contenido}</div>
       </details>
     );
   }
   return (
-    <div className={marco}>
+    <div className={`${marco} ${marcoContenido}`}>
       {titulo && <p className="px-1 text-[14px] font-semibold text-text-primary">{sanitize(titulo)}</p>}
       {contenido}
     </div>

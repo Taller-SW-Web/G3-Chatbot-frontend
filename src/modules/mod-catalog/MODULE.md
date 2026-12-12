@@ -35,6 +35,11 @@ cuando `datos.siguiente` es un payload válido de `BUSCAR_PAGINA`, y lo envía t
 cual (sin reconstruir filtros). La búsqueda vacía se queda con el bloque
 `ACCIONES_RAPIDAS` del backend, que ofrece hasta 3 chips para relajar un filtro.
 
+En `variant="cross_sell"` el carrusel se presenta como una sección plegable
+(`<details>`) cerrada por defecto, con contador y una grilla `auto-fill` de hasta
+3 candidatos; así los complementos no tapan la confirmación del carrito ni
+recortan la tercera tarjeta en pantallas angostas (#299).
+
 ## Detalle de producto (SPEC-09)
 
 `mapProductDetail` construye `CatalogDetail` con tres campos nuevos que viajan en el
