@@ -2,6 +2,7 @@
  * No React, no fetch (hexagonal domain/).
  */
 import type {
+  Bloque,
   BloqueCarritoResumen,
   BloqueCarrusel,
   BloqueDetalle,
@@ -13,6 +14,7 @@ import {
   mapCarouselItem,
   mapProductDetail,
   isProductRow,
+  parsePromotions,
   type CatalogCardItem,
   type CatalogDetail,
 } from "@/modules/mod-catalog/public";
@@ -75,6 +77,31 @@ export function productosDeCarrusel(bloque: BloqueCarrusel): CatalogCardItem[] |
   return productos
     .filter(isProductRow)
     .map((p, i) => mapCarouselItem(p, i + 1));
+}
+
+/**
+ * Drops an empty LISTA_PROMOCIONES block when the same message already shows
+ * products with an offer price: "No hay promociones vigentes" next to a 21 %
+ * discount contradicts what the customer sees (#298). Unavailable or invalid
+ * promotion payloads keep their own notice, and a regular carousel does not
+ * justify hiding the empty state.
+ */
+export function sinPromocionesVaciasConOfertas(bloques: Bloque[]): Bloque[] {
+  const hayOfertas = bloques.some((b) => {
+    if (b?.tipo !== "CARRUSEL_PRODUCTOS") return false;
+    const productos = productosDeCarrusel(b as BloqueCarrusel) ?? [];
+    if (productos.length === 0) return false;
+    const variant = (b as { datos?: { variant?: unknown } }).datos?.variant;
+    return variant === "ofertas" || productos.some((p) => p.offerPrice != null);
+  });
+  if (!hayOfertas) return bloques;
+  return bloques.filter((b) => {
+    if (b?.tipo !== "LISTA_PROMOCIONES") return true;
+    const datos = (b as { datos?: { promociones?: unknown; unavailable?: unknown } }).datos;
+    if (datos?.unavailable === true) return true;
+    const promos = parsePromotions(datos?.promociones);
+    return promos === null || promos.length > 0;
+  });
 }
 
 /** Product detail, or null when the payload has no product. */
