@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { FileAlertIcon } from "@/shared/ui/icons";
+import { etiquetaMotivoReclamo } from "@/modules/mod-postventa/domain/schemas/reclamo.schema";
 import type {
   ConstanciaReclamoDatos,
   EstadoReclamoDatos,
@@ -22,7 +23,7 @@ function ResumenReclamo({ datos }: { datos: EstadoReclamoDatos | ConstanciaRecla
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Fecha</span><span>{datos.fecha}</span></div>
       {datos.pedidoId && <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Pedido</span><span>{datos.pedidoId}</span></div>}
       <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Tipo</span><span>{datos.tipo}</span></div>
-      <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{datos.motivo}</span></div>
+      <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{etiquetaMotivoReclamo(datos.motivo)}</span></div>
       {datos.fechaLimiteSLA && <div className="flex justify-between gap-3 text-[13px]"><span className="text-text-secondary">Plazo</span><span>{datos.fechaLimiteSLA}</span></div>}
     </>
   );

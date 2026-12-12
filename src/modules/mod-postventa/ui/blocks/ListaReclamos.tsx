@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { FileAlertIcon, MessagePlusIcon } from "@/shared/ui/icons";
+import { etiquetaMotivoReclamo } from "@/modules/mod-postventa/domain/schemas/reclamo.schema";
 import type { ReclamoBloqueResumen } from "@/modules/mod-postventa/ui/blocks/tipos";
 
 function variante(estado: string) {
@@ -33,7 +34,7 @@ export function ListaReclamos({
           </div>
           <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Fecha</span><span>{r.fecha}</span></div>
           {r.pedidoId && <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Pedido</span><span>{r.pedidoId}</span></div>}
-          <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{r.motivo}</span></div>
+          <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{etiquetaMotivoReclamo(r.motivo)}</span></div>
           {r.fechaLimiteSLA && <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Plazo</span><span>{r.fechaLimiteSLA}</span></div>}
           {onSeleccionar && (
             <button

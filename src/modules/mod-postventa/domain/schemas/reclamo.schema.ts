@@ -22,6 +22,12 @@ export const RECLAMO_MOTIVOS = [
   { value: "INCUMPLIMIENTO_GARANTIA", label: "Incumplimiento de garantía" },
 ] as const;
 
+/** Código de G5 -> etiqueta visible; si llega un código nuevo, se muestra tal cual. */
+export function etiquetaMotivoReclamo(value: string): string {
+  const motivo = RECLAMO_MOTIVOS.find((m) => m.value === value.trim().toUpperCase());
+  return motivo?.label ?? value;
+}
+
 export const reclamoSchema = z.object({
   pedidoId: z.string().min(1, "Pedido requerido"),
   // `tipo` llega desde `defaultValues` del formulario (SPEC-19).
