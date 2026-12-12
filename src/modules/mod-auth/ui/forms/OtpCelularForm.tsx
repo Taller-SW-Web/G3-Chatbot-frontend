@@ -16,14 +16,14 @@ export function OtpCelularForm({ onOk }: { onOk: (codigo: string) => void }) {
 
   return (
     <form onSubmit={handleSubmit((d) => onOk(d.codigo))} className="flex flex-col gap-2">
-      <p className="text-[14px] font-bold">Verificación del celular · 6 dígitos</p>
+      <p className="text-[14px] font-bold">Código de verificación · 6 dígitos</p>
       <OtpInput
         {...codigo}
         onChange={(e) => {
           setValue("codigo", normalizarCodigoOtp(e.target.value), { shouldValidate: true });
         }}
         placeholder="••••••"
-        aria-label="Código celular 6 dígitos"
+        aria-label="Código de verificación de 6 dígitos"
       />
       <button type="submit" className="wf-btn py-3 text-[12px] font-bold bg-action-primary text-surface-ink">
         VERIFICAR

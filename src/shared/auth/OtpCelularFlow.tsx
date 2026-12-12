@@ -82,6 +82,10 @@ export function OtpCelularFlow({
   }
 
   const error = errorLocal ?? otp.error;
+  const destino =
+    otp.canal === "email"
+      ? otp.correoEnmascarado ?? "tu correo"
+      : numero || "tu celular";
 
   if (!solicitado) {
     return (
@@ -144,7 +148,7 @@ export function OtpCelularFlow({
     <div className="rounded-md bg-white border border-border-default p-3 flex flex-col gap-2" data-testid="otp-verificar">
       <p className="text-[14px] font-bold">Ingresa el código de 6 dígitos</p>
       <p className="text-[12px] text-text-secondary">
-        Lo enviamos a {numero || "tu celular"}.{" "}
+        Lo enviamos a {destino}.{" "}
         {otp.segundosVigencia > 0
           ? `Vigente ${otp.temporizadorVigencia}`
           : "El código venció."}
@@ -199,7 +203,7 @@ export function OtpCelularFlow({
           onClick={() => setAyudaNumero((v) => !v)}
           className="text-[12px] font-semibold underline text-text-secondary"
         >
-          Ese no es mi número
+          {otp.canal === "email" ? "Ese no es mi correo" : "Ese no es mi número"}
         </button>
       </div>
       {ayudaNumero && (

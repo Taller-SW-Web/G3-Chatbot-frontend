@@ -106,4 +106,21 @@ describe("OtpCelularFlow (SPEC-04)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ese no es mi número" }));
     expect(screen.getByText(/El cambio de celular se hace desde tu perfil de cuenta/)).toBeDefined();
   });
+
+  it("muestra el correo cuando el backend entrega el OTP por email", async () => {
+    api.solicitarOtpCelular.mockResolvedValueOnce({
+      enviado: true,
+      celularEnmascarado: "+51 9****4321",
+      canal: "email",
+      correoEnmascarado: "a*a@ejemplo.pe",
+      expiraEn: new Date(Date.now() + 300_000).toISOString(),
+    });
+    render(<OtpCelularFlow onVerificado={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "ENVIAR CÓDIGO" }));
+
+    await screen.findByText("Ingresa el código de 6 dígitos");
+    expect(screen.getByText(/Lo enviamos a a\*a@ejemplo\.pe/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Ese no es mi correo" })).toBeDefined();
+  });
 });
