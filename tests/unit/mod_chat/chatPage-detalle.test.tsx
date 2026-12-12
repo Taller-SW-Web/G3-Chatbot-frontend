@@ -192,8 +192,77 @@ it("muestra el error de la acción REST y no abre el detalle", async () => {
   );
 
   expect(await screen.findByText("Producto no disponible.")).toBeTruthy();
+  // El modal optimista (#295) se cierra cuando la acción REST lo rechaza.
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("abre el modal al instante con imagen, nombre y precio de la tarjeta (#295)", async () => {
+  let responder!: (r: unknown) => void;
+  h.execute.mockImplementation(() => new Promise((resolve) => { responder = resolve; }));
+  h.detalle.mockReturnValue(new Promise(() => {}));
+  abrirChat();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
+  );
+
+  // Antes de que responda la acción REST el modal ya muestra lo que la tarjeta tenía.
+  const dialog = await screen.findByRole("dialog", { name: "Detalle de producto" });
+  const previa = within(dialog).getByTestId("detalle-vista-previa");
+  expect(within(previa).getByText("Nike Revolution 7")).toBeTruthy();
+  expect(within(previa).getByText("S/ 279.90")).toBeTruthy();
+  expect(within(previa).getByRole("img", { name: "Nike Revolution 7" })).toBeTruthy();
+  expect(within(dialog).getByTestId("detalle-cargando").textContent).toContain("Cargando tallas y disponibilidad…");
+  expect(h.detalle).toHaveBeenCalledWith({}, "prod-001");
+  // La acción se envía igual por REST, sin la vista previa en el payload.
+  expect(h.execute).toHaveBeenCalledWith({}, {
+    conversacionId: "fixture",
+    accion: { tipo: "VER_DETALLE_PRODUCTO", payload: { product_id: "prod-001" } },
+  });
+  await act(async () => responder(respuestaDetalle()));
+  expect(screen.getByRole("dialog", { name: "Detalle de producto" })).toBeTruthy();
+});
+
+it("no habilita el CTA del detalle mientras la acción REST sigue en vuelo (#295)", async () => {
+  let responder!: (r: unknown) => void;
+  h.execute.mockImplementation(() => new Promise((resolve) => { responder = resolve; }));
+  h.detalle.mockResolvedValue(mapProductDetail(PRODUCTO));
+  abrirChat();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
+  );
+
+  const dialog = await screen.findByRole("dialog", { name: "Detalle de producto" });
+  expect(within(dialog).getByTestId("detalle-vista-previa")).toBeTruthy();
+  // Aunque el catálogo ya tenga el detalle cacheado, el CTA espera la confirmación REST.
+  await waitFor(() => expect(h.detalle).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: "AGREGAR AL CARRITO" })).toBeNull();
+
+  await act(async () => responder(respuestaDetalle()));
+  expect(await screen.findByRole("button", { name: "AGREGAR AL CARRITO" })).toBeTruthy();
+});
+
+it("no reabre el detalle si el cliente lo cerró antes de la respuesta REST (#295)", async () => {
+  let responder!: (r: unknown) => void;
+  h.execute.mockImplementation(() => new Promise((resolve) => { responder = resolve; }));
+  abrirChat();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
+  );
+  await screen.findByRole("dialog", { name: "Detalle de producto" });
+  fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(h.detalle).not.toHaveBeenCalled();
+  await act(async () => responder(respuestaDetalle()));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("cierra el modal optimista si la acción REST falla por red (#295)", async () => {
+  h.execute.mockRejectedValue(new Error("network"));
+  abrirChat();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Ver detalle de Nike Revolution 7" })
+  );
+  expect(await screen.findByTestId("error-accion")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("no abre el detalle si ni el payload ni el resultado traen product_id", async () => {
