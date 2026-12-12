@@ -135,6 +135,7 @@ async function swipe(page: Page, selector: string, dx: number, dy = 0) {
 }
 
 const viewports = [
+  { name: "celular 320x568", width: 320, height: 568, touch: true },
   { name: "celular 390x844", width: 390, height: 844, touch: true },
   { name: "tablet 820x1180", width: 820, height: 1180, touch: true },
   { name: "desktop 1280x900", width: 1280, height: 900, touch: false },
@@ -161,6 +162,19 @@ for (const viewport of viewports) {
       await expect(detalle).toBeVisible();
       await expect(detalle.getByText("Zapatilla de prueba")).toBeVisible();
       await expect(detalle.getByText("Precio no disponible")).toHaveCount(0);
+      // #295: con poca altura el detalle se desplaza y «Cerrar» sigue completo dentro del diálogo.
+      await page.setViewportSize({ width: viewport.width, height: 480 });
+      const desplazado = await detalle.evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((a) => a.finished));
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop > 0;
+      });
+      expect(desplazado).toBe(true);
+      const cajaDialogo = (await detalle.boundingBox())!;
+      const cajaCerrar = (await page.getByRole("button", { name: "Cerrar detalle" }).boundingBox())!;
+      expect(cajaCerrar.y).toBeGreaterThanOrEqual(cajaDialogo.y - 1);
+      expect(cajaCerrar.x + cajaCerrar.width).toBeLessThanOrEqual(cajaDialogo.x + cajaDialogo.width + 1);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.getByRole("button", { name: "Cerrar detalle" }).click();
 
       // Enviar el primer mensaje crea la conversación y consume el SSE.
