@@ -1,5 +1,6 @@
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { RefreshIcon, CheckIcon, MessagePlusIcon } from "@/shared/ui/icons";
+import { etiquetaMotivoDevolucion } from "@/modules/mod-postventa/domain/schemas/devolucion.schema";
 import type { DevolucionBloqueResumen } from "@/modules/mod-postventa/ui/blocks/tipos";
 
 function variante(estado: string) {
@@ -35,7 +36,7 @@ export function ListaDevoluciones({
           </div>
           <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Pedido</span><span>{d.pedidoId}</span></div>
           <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Solicitud</span><span>{d.fecha}</span></div>
-          <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{d.motivo}</span></div>
+          <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Motivo</span><span className="text-right">{etiquetaMotivoDevolucion(d.motivo)}</span></div>
           {d.estadoReembolso && <div className="flex justify-between gap-3 text-[14px]"><span className="text-text-secondary">Reembolso</span><span>{d.estadoReembolso}</span></div>}
           {onSeleccionar && (
             <button
