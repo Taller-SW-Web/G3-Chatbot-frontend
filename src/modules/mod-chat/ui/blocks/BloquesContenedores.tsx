@@ -54,6 +54,7 @@ export function SelectorVarianteChat({
   failed = false,
   faltantes,
   seleccionInicial,
+  cantidad = 1,
   onAccion,
 }: {
   productId: string;
@@ -65,6 +66,8 @@ export function SelectorVarianteChat({
   faltantes: string[];
   /** Attributes the customer already gave (e.g. talla 42); never asked again. */
   seleccionInicial?: Record<string, string>;
+  /** Unidades pedidas por el cliente ("añade 2"); viajan en el agregado final. */
+  cantidad?: number;
   onAccion?: (accion: AccionDirecta) => void;
 }) {
   const [seleccion, setSeleccion] = useState<Record<string, string>>(seleccionInicial ?? {});
@@ -110,7 +113,7 @@ export function SelectorVarianteChat({
     if (atributos.every((a) => siguiente[a]) && findVariantSku(producto, siguiente.talla ?? null, siguiente.color ?? null)) {
       setEnviado(true);
       setEnCurso(true);
-      onAccion(accionAgregarVariante(productId, siguiente));
+      onAccion(accionAgregarVariante(productId, siguiente, cantidad));
     }
   }
 
@@ -121,7 +124,10 @@ export function SelectorVarianteChat({
     >
       <div className="flex items-center gap-2">
         {imagenProducto && <ProductImage src={imagenProducto} alt={name || producto.name} className="h-12 w-12" />}
-        <p className="font-semibold">{name || producto.name}</p>
+        <p className="font-semibold">
+          {name || producto.name}
+          {cantidad > 1 && <span className="font-normal text-text-secondary"> · {cantidad} unidades</span>}
+        </p>
       </div>
       {enviado && busy && <p role="status" aria-live="polite">Añadiendo…</p>}
       <fieldset disabled={busy || enviado} aria-busy={busy} className="flex flex-col gap-3">

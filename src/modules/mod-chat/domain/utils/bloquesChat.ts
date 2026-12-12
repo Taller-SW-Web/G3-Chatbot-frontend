@@ -97,6 +97,7 @@ export function faltantesDeSelector(bloque: BloqueSelectorVariante): {
   image?: string | null;
   faltantes: string[];
   seleccion: Record<string, string>;
+  cantidad: number;
 } | null {
   const datos = bloque.datos;
   if (!esObjeto(datos) || typeof datos.product_id !== "string" || !datos.product_id.trim()) return null;
@@ -118,7 +119,13 @@ export function faltantesDeSelector(bloque: BloqueSelectorVariante): {
     image: typeof datos.image === "string" ? datos.image : null,
     faltantes,
     seleccion,
+    cantidad: cantidadPedida(datos.cantidad),
   };
+}
+
+/** Cantidad del selector: entero de 1 a 10; cualquier otro valor cae en 1. */
+function cantidadPedida(valor: unknown): number {
+  return typeof valor === "number" && Number.isInteger(valor) && valor >= 1 && valor <= 10 ? valor : 1;
 }
 
 export function esFormularioRegistro(bloque: BloqueFormulario): boolean {
@@ -163,11 +170,14 @@ export function accionVerDetalle(p: CatalogCardItem): AccionDirecta {
 /** Add a product with the chosen variant attributes (answer to SELECTOR_VARIANTE). */
 export function accionAgregarVariante(
   productId: string,
-  seleccion: Record<string, string>
+  seleccion: Record<string, string>,
+  cantidad = 1
 ): AccionDirecta {
   const payload: Record<string, unknown> = { product_id: productId };
   if (seleccion.talla) payload.talla = seleccion.talla;
   if (seleccion.color) payload.color = seleccion.color;
+  // Sin esto, "añade 2" + talla y color agregaba 1 (#382).
+  if (cantidad > 1) payload.cantidad = cantidad;
   return { id: "AGREGAR_AL_CARRITO", etiqueta: "Agregar", payload };
 }
 
