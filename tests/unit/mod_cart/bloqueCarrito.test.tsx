@@ -29,6 +29,7 @@ describe("BloqueCarrito: gate de pago (SPEC-11)", () => {
     render(<BloqueCarrito datos={baseDatos} onPagar={onPagar} onVerCarrito={onVerCarrito} />);
 
     const btn = screen.getByTestId("btn-pagar") as HTMLButtonElement;
+    expect(btn.textContent).toContain("IR A PAGAR");
     expect(btn.disabled).toBe(false);
     fireEvent.click(btn);
     expect(onPagar).toHaveBeenCalledTimes(1);
