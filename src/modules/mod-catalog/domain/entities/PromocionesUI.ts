@@ -36,6 +36,12 @@ export function formatPromotionDate(value: string): string {
   return new Intl.DateTimeFormat("es-PE", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "America/Lima" }).format(new Date(value));
 }
 
+/** Short `dd/mm` vigencia in Lima time (SPEC-08 format), e.g. "válido hasta el 30/09". */
+export function formatPromotionDayMonth(value: string): string {
+  // Derived from the full date: some ICU builds drop the leading zeros for day+month only ("1/3").
+  return formatPromotionDate(value).slice(0, 5);
+}
+
 /** Whitelist public fields. Malformed rows are not promotions or empty success. */
 export function parsePromotions(value: unknown): PromotionSummary[] | null {
   if (!Array.isArray(value)) return null;
