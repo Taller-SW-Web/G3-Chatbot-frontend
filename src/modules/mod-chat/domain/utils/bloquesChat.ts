@@ -23,6 +23,8 @@ export type AccionDirecta = {
   id: string;
   etiqueta: string;
   payload: Record<string, unknown>;
+  /** Where the add came from; lets the chat avoid overlaying the wrong block (#296). */
+  origen?: "carrusel" | "detalle";
 };
 
 export function esObjeto(v: unknown): v is Record<string, unknown> {
@@ -138,6 +140,7 @@ export function accionAgregarDeTarjeta(p: CatalogCardItem): AccionDirecta {
     id: "AGREGAR_AL_CARRITO",
     etiqueta: "Agregar",
     payload: p.sku ? { sku: p.sku, product_id: p.product_id } : { product_id: p.product_id },
+    origen: "carrusel",
   };
 }
 
@@ -150,6 +153,7 @@ export function accionAgregarDesdeDetalle(p: CatalogDetail): AccionDirecta {
     id: "AGREGAR_AL_CARRITO",
     etiqueta: "Agregar al carrito",
     payload: !p.hasVariants && p.singleSku ? { sku: p.singleSku, product_id: p.product_id } : { product_id: p.product_id },
+    origen: "detalle",
   };
 }
 

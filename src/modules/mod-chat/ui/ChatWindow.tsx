@@ -9,6 +9,8 @@ export type AccionRapidaChat = {
   id: string;
   etiqueta: string;
   payload?: Record<string, unknown>;
+  /** UI-only origin of an add; the payload sent to the backend stays `{tipo, payload}`. */
+  origen?: "carrusel" | "detalle";
 };
 
 function esPromesa(valor: unknown): valor is Promise<unknown> {
@@ -91,7 +93,8 @@ export function ChatWindow({
                   onQuickAction
                     ? (accion) => {
                         const resultado = onQuickAction(accion);
-                        if (accion.id !== "AGREGAR_AL_CARRITO") return;
+                        // Only carousel adds overlay the carousel; the sheet CTA has its own state (#296).
+                        if (accion.id !== "AGREGAR_AL_CARRITO" || accion.origen !== "carrusel") return;
                         setAgregandoEn(m.clave);
                         // Al terminar (éxito o fallo) el aviso deja de tapar el carrusel.
                         if (esPromesa(resultado)) {

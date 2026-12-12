@@ -55,11 +55,14 @@ rehidratar el historial. `/buscar` recibe el término en `payload.q`.
 
 `VER_DETALLE_PRODUCTO` no se resuelve en el cliente: viaja por REST con el resto de acciones
 (SPEC-05 Req. 8), queda registrada en el historial y el `ChatPage` abre `ProductDetailModal` con el
-`product_id` del bloque `DETALLE_PRODUCTO` o, en su defecto, del payload. `AGREGAR_AL_CARRITO` se
-espera antes de cerrar el modal; si el chat está ocupado o la acción falla, el modal sigue abierto
-con un aviso `role="alert"`. Al agregar desde el "+" de un `CARRUSEL_PRODUCTOS`, el carrusel pulsado
-queda inerte y muestra un overlay "Agregando…" (`role="status"`, `aria-busy="true"`) hasta que la
-acción termina; el alta desde el modal conserva su propio aviso.
+`product_id` del bloque `DETALLE_PRODUCTO` o, en su defecto, del payload. La ficha incluye su propio
+CTA `AGREGAR AL CARRITO` (#296): envía `AGREGAR_AL_CARRITO` con `origen: "detalle"`, muestra
+`AGREGANDO…` mientras la acción está en curso y `✓ AGREGADO AL CARRITO` al confirmar; si falla,
+vuelve a habilitarse. `AGREGAR_AL_CARRITO` desde el modal se espera antes de cerrarlo; si el chat está
+ocupado o la acción falla, el modal sigue abierto con un aviso `role="alert"`. Al agregar desde el "+"
+de un `CARRUSEL_PRODUCTOS` (`origen: "carrusel"`), solo ese carrusel queda inerte y muestra un overlay
+"Agregando…" (`role="status"`, `aria-busy="true"`) hasta que la acción termina; la ficha y el modal
+conservan su propio estado.
 
 ## Accesibilidad
 
