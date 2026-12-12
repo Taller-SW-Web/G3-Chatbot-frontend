@@ -22,6 +22,8 @@ export type EstadoOtpCelular =
 
 export type ResultadoSolicitudOtp = {
   celularEnmascarado?: string;
+  canal?: "sms" | "email";
+  correoEnmascarado?: string;
   expiraEnSegundos?: number;
 };
 
@@ -50,6 +52,8 @@ export function useOtpCelular(onVerificado?: (resultado: VerificacionOtpCelular)
   const [segundosReenvio, setSegundosReenvio] = useState(0);
   const [intentosRestantes, setIntentosRestantes] = useState<number | null>(null);
   const [celularEnmascarado, setCelularEnmascarado] = useState<string | undefined>();
+  const [canal, setCanal] = useState<"sms" | "email">("sms");
+  const [correoEnmascarado, setCorreoEnmascarado] = useState<string | undefined>();
   const montado = useRef(true);
 
   useEffect(() => {
@@ -79,12 +83,16 @@ export function useOtpCelular(onVerificado?: (resultado: VerificacionOtpCelular)
       if (!montado.current) return {};
       const segundos = segundosHasta(data.expiraEn);
       setCelularEnmascarado(data.celularEnmascarado);
+      setCanal(data.canal ?? "sms");
+      setCorreoEnmascarado(data.correoEnmascarado ?? undefined);
       setSegundosVigencia(segundos);
       setSegundosReenvio(0);
       setIntentosRestantes(null);
       setEstado("enviado");
       return {
         celularEnmascarado: data.celularEnmascarado,
+        canal: data.canal ?? "sms",
+        correoEnmascarado: data.correoEnmascarado ?? undefined,
         expiraEnSegundos: segundos,
       };
     } catch (e) {
@@ -138,6 +146,8 @@ export function useOtpCelular(onVerificado?: (resultado: VerificacionOtpCelular)
     setSegundosVigencia(0);
     setSegundosReenvio(0);
     setIntentosRestantes(null);
+    setCanal("sms");
+    setCorreoEnmascarado(undefined);
   }, []);
 
   return useMemo(
@@ -145,6 +155,8 @@ export function useOtpCelular(onVerificado?: (resultado: VerificacionOtpCelular)
       estado,
       error,
       celularEnmascarado,
+      canal,
+      correoEnmascarado,
       segundosVigencia,
       segundosReenvio,
       intentosRestantes,
@@ -160,6 +172,8 @@ export function useOtpCelular(onVerificado?: (resultado: VerificacionOtpCelular)
       estado,
       error,
       celularEnmascarado,
+      canal,
+      correoEnmascarado,
       segundosVigencia,
       segundosReenvio,
       intentosRestantes,
